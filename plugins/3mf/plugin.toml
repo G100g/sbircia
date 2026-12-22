@@ -1,0 +1,7 @@
+# 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer: show the plate image saved in the file.
+name = "3mf"
+mime = ["model/3mf", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml"]
+extensions = ["3mf"]   # many systems see 3MF as application/zip
+priority = 60
+exec = ["./3mf-preview.sh", "%i"]
+timeout_ms = 3000

@@ -1,0 +1,62 @@
+//! sbircia — plugin-first file previewer for GNOME Nautilus.
+//!
+//! Two modes:
+//!   sbircia            D-Bus service (org.gnome.NautilusPreviewer), started by Nautilus
+//!   sbircia FILE       open one file directly (development / testing)
+
+mod dbus;
+mod meta;
+mod plugins;
+mod render;
+mod window;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+use std::rc::Rc;
+
+const APP_ID: &str = "io.github.g100g.Sbircia";
+
+fn main() -> glib::ExitCode {
+    let args: Vec<String> = std::env::args().collect();
+    let file_arg = args.get(1).cloned();
+
+    match file_arg.as_deref() {
+        Some("-h" | "--help") => {
+            println!("Uso: sbircia [FILE]\n\nSenza argomenti parte come servizio D-Bus per Nautilus.");
+            return glib::ExitCode::SUCCESS;
+        }
+        Some("--list-plugins") => {
+            for p in plugins::Registry::load().plugins() {
+                println!("{:>4}  {:<16} {}", p.manifest.priority, p.manifest.name, p.dir.display());
+            }
+            return glib::ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
+
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+
+    app.connect_activate(move |app| {
+        let registry = Rc::new(plugins::Registry::load());
+        let win = window::PreviewWindow::new(app, registry);
+
+        match &file_arg {
+            Some(path) => {
+                // Development mode: one file, quit when the window closes.
+                win.set_quit_on_hide(true);
+                win.show_file(gio::File::for_commandline_arg(path), None);
+            }
+            None => {
+                // Service mode: stay alive with no visible window.
+                std::mem::forget(app.hold());
+                glib::spawn_future_local(dbus::serve(win));
+            }
+        }
+    });
+
+    // Do not pass FILE to GApplication: we handle it ourselves.
+    app.run_with_args(&args[..1])
+}
