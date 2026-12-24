@@ -16,7 +16,7 @@ pub const BUS_NAME: &str = "org.gnome.NautilusPreviewer";
 pub const OBJ_PATH: &str = "/org/gnome/NautilusPreviewer";
 
 enum Cmd {
-    Show { uri: String, close_if_visible: bool, token: String },
+    Show { uri: String, close_if_visible: bool, token: String, parent: String },
     Close,
 }
 
@@ -30,13 +30,18 @@ impl Previewer {
     async fn show_file(
         &self,
         uri: String,
-        _window_handle: String,
+        window_handle: String,
         close_if_already_visible: bool,
         activation_token: String,
     ) {
         let _ = self
             .tx
-            .send(Cmd::Show { uri, close_if_visible: close_if_already_visible, token: activation_token })
+            .send(Cmd::Show {
+                uri,
+                close_if_visible: close_if_already_visible,
+                token: activation_token,
+                parent: window_handle,
+            })
             .await;
     }
 
@@ -103,11 +108,11 @@ async fn serve_inner(win: PreviewWindow) -> anyhow::Result<()> {
 
     while let Ok(cmd) = rx.recv().await {
         match cmd {
-            Cmd::Show { uri, close_if_visible, token } => {
+            Cmd::Show { uri, close_if_visible, token, parent } => {
                 if close_if_visible && win.is_visible() {
                     win.hide();
                 } else {
-                    win.show_file(gio::File::for_uri(&uri), Some(token));
+                    win.show_file(gio::File::for_uri(&uri), Some(token), Some(parent));
                 }
             }
             Cmd::Close => win.hide(),

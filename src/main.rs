@@ -9,6 +9,7 @@ mod meta;
 mod plugins;
 mod render;
 mod window;
+mod zoom;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -47,7 +48,7 @@ fn main() -> glib::ExitCode {
             Some(path) => {
                 // Development mode: one file, quit when the window closes.
                 win.set_quit_on_hide(true);
-                win.show_file(gio::File::for_commandline_arg(path), None);
+                win.show_file(gio::File::for_commandline_arg(path), None, None);
             }
             None => {
                 // Service mode: stay alive with no visible window.

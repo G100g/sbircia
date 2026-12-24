@@ -81,14 +81,7 @@ pub fn widget_for(resolved: &Resolved, meta: &FileMeta) -> gtk::Widget {
 }
 
 fn image_widget(texture: &gdk::Texture) -> gtk::Widget {
-    let picture = gtk::Picture::for_paintable(texture);
-    picture.set_content_fit(gtk::ContentFit::ScaleDown);
-    picture.set_can_shrink(true);
-    picture.set_margin_top(12);
-    picture.set_margin_bottom(12);
-    picture.set_margin_start(12);
-    picture.set_margin_end(12);
-    picture.upcast()
+    crate::zoom::image_view(texture)
 }
 
 fn text_widget(content: &str, lang: Option<&str>, meta: &FileMeta) -> gtk::Widget {

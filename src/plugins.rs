@@ -23,8 +23,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Size hint passed to plugins as %s (pixels).
-const SIZE_HINT: u32 = 1024;
+/// Size hint passed to plugins as %s (pixels). Larger than the window so zooming stays sharp.
+const SIZE_HINT: u32 = 2048;
 
 #[derive(Debug, Deserialize)]
 pub struct Manifest {
