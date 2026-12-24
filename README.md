@@ -11,7 +11,7 @@ Every format is handled by a **previewer**. There are two kinds, chosen with the
 | What it is | Rust code compiled into sbircia | an external executable (shell, Python, …) with a `script.toml` |
 | What it shows | an interactive view: video player, archive browser, … | one image or some text |
 | How to add one | write it in `src/plugins/`, rebuild | drop a folder in `~/.local/share/sbircia/scripts/` |
-| Examples | `video`, `archive` | `pdf`, `3mf` |
+| Examples | `video`, `pdf`, `archive` | `3mf` |
 
 Plugins are compiled in, not loaded at runtime: Rust has no stable ABI, so a `.so` plugin would
 have to be built with the exact same compiler and gtk-rs versions as sbircia. Scripts cover the
@@ -22,12 +22,13 @@ other need: a quick converter for one format, no compiling.
 ```sh
 sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive \
     gst-plugins-good gst-plugins-bad gst-libav \
-    unzip poppler
+    poppler-glib unzip
 ```
 
 - `libarchive`: `archive` plugin (already installed: pacman depends on it)
 - `gst-*`: codecs for the `video` plugin (add `gst-plugins-ugly` for a few more formats)
-- `unzip`: `3mf` script; `poppler` (`pdftocairo`): `pdf` script
+- `poppler-glib`: `pdf` plugin
+- `unzip`: `3mf` script
 
 ## Install
 
@@ -49,6 +50,9 @@ If Nautilus still opens Sushi, log out and back in.
 Upgrading from a version where scripts were called plugins: `install.sh` removes the copies it
 had installed in `~/.local/share/sbircia/plugins/`. That folder is no longer read; move your own
 scripts to `scripts/` and rename `plugin.toml` to `script.toml`.
+
+The `pdf` script is gone (the `pdf` plugin replaced it): `install.sh` deletes the installed copy,
+which would otherwise hide the plugin (a script wins over a plugin with the same name).
 
 ## Usage
 
@@ -101,6 +105,27 @@ columns, search.
 - Extraction never overwrites: if the name exists it uses `name (2)`.
 - Entries with `..` or an absolute path inside the archive are skipped.
 - Password-protected archives are not supported yet.
+
+### PDF (`pdf` plugin)
+
+Every page, one below the other, fit to the window width, rendered by poppler at the
+screen's pixel density.
+
+| Key | Action |
+|---|---|
+| PgDown / PgUp | next / previous page |
+| Home / End | first / last page |
+| Shift+↓ / Shift+↑ | scroll a little (the mouse wheel and touchpad scroll as usual) |
+
+- The header bar shows the current page (with the document's own page label, if it has one)
+  and a **properties** button: title, author, creator app, dates, paper size (name, mm and pt),
+  PDF version and PDF/A or PDF/X conformance, web optimization, security restrictions,
+  JavaScript, attachments, digital signatures, and the fonts with whether they are embedded.
+  Fonts that are not embedded are listed first and highlighted: they print differently elsewhere.
+- Password-protected documents ask for the password in the window.
+- Pages are rendered by a worker thread only when they come into view; pages far from the view
+  are dropped, so a thousand-page document uses as much memory as a short one.
+- No zoom yet (on hold, see below), no text selection or search.
 
 ## Commands
 
@@ -221,9 +246,9 @@ Rules:
 | Name | Kind | Formats | How |
 |---|---|---|---|
 | `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
+| `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` |
-| `pdf` | script | PDF | first page with `pdftocairo` |
 
 ## Architecture
 
@@ -240,6 +265,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
                   │        │
        plugins/mod.rs    scripts.rs     script discovery, process (gio::Subprocess), timeout,
        ├ video.rs                       kill when the user moves on, output parsing
+       ├ pdf.rs
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)
 ```
@@ -250,8 +276,12 @@ Very old Nautilus versions use `ShowFile(ssb)` and are not supported.
 
 ## Limits and next steps
 
-- PDF: first page only, as an image rendered at 2048 px (zoom stays sharp up to about 2×).
-  A Rust plugin with poppler-rs would render every page as vectors at any zoom.
+- Zoom is on hold, for images and PDF. The `pdf` plugin renders at the screen's density, so a
+  zoom only needs to change its scale and render again.
+- PDF: text selection and search (poppler has both: `Page::find_text`, `Page::text_for_area`),
+  thumbnails sidebar, links.
+- A view cannot update the window subtitle after it is shown (a PDF unlocked with its password
+  keeps "protetto da password" until the next file).
 - Scripts are not sandboxed: they run with your permissions. Next step: `bwrap`, like GNOME
   thumbnailers.
 - No result cache (suggested key: path + mtime).

@@ -1,5 +1,0 @@
-# PDF: render the first page as PNG with pdftocairo (package poppler).
-name = "pdf"
-mime = ["application/pdf"]
-priority = 50
-exec = ["pdf-preview.sh", "%i", "%s"]

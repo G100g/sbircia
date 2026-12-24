@@ -4,6 +4,7 @@
 //! Plugins and scripts are matched with the same rules (see `crate::registry`).
 
 mod archive;
+mod pdf;
 mod video;
 
 use crate::meta::FileMeta;
@@ -26,5 +27,5 @@ pub trait Plugin {
 
 /// Every plugin compiled into sbircia.
 pub fn all() -> Vec<Box<dyn Plugin>> {
-    vec![Box::new(video::VideoPlugin), Box::new(archive::ArchivePlugin)]
+    vec![Box::new(video::VideoPlugin), Box::new(pdf::PdfPlugin), Box::new(archive::ArchivePlugin)]
 }

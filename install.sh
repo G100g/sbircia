@@ -44,6 +44,8 @@ install -Dm755 target/release/sbircia "$BIN"
 mkdir -p "$SCRIPTS"
 cp -r scripts/. "$SCRIPTS/"
 chmod +x "$SCRIPTS"/*/*.sh
+# Scripts replaced by a plugin with the same name: an installed copy would hide the plugin.
+rm -rf "$SCRIPTS/pdf"
 
 # Old layout: remove the copies this script installed there, keep anything else.
 if [ -d "$OLD_PLUGINS" ]; then
