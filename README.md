@@ -11,7 +11,7 @@ Every format is handled by a **previewer**. There are two kinds, chosen with the
 | What it is | Rust code compiled into sbircia | an external executable (shell, Python, …) with a `script.toml` |
 | What it shows | an interactive view: video player, archive browser, … | one image or some text |
 | How to add one | write it in `src/plugins/`, rebuild | drop a folder in `~/.local/share/sbircia/scripts/` |
-| Examples | `video`, `pdf`, `archive` | `3mf` |
+| Examples | `video`, `pdf`, `model3d`, `archive` | `3mf` |
 
 Plugins are compiled in, not loaded at runtime: Rust has no stable ABI, so a `.so` plugin would
 have to be built with the exact same compiler and gtk-rs versions as sbircia. Scripts cover the
@@ -28,7 +28,8 @@ sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive \
 - `libarchive`: `archive` plugin (already installed: pacman depends on it)
 - `gst-*`: codecs for the `video` plugin (add `gst-plugins-ugly` for a few more formats)
 - `poppler-glib`: `pdf` plugin
-- `unzip`: `3mf` script
+- `unzip`: `3mf` script (now only a fallback for the `model3d` plugin)
+- OpenGL (through GTK, nothing to install): `model3d` plugin
 
 ## Install
 
@@ -126,6 +127,33 @@ screen's pixel density.
 - Pages are rendered by a worker thread only when they come into view; pages far from the view
   are dropped, so a thousand-page document uses as much memory as a short one.
 - No zoom yet (on hold, see below), no text selection or search.
+
+### 3D models (`model3d` plugin)
+
+STL, OBJ, PLY, glTF/GLB, 3MF: the model, shaded, that you can turn around, and its numbers.
+
+| Action | How |
+|---|---|
+| rotate | drag, or Shift+← → ↑ ↓ |
+| pan | Shift+drag, or drag with the right / middle button |
+| zoom | wheel, pinch, + / − |
+| reset the view | double click, `r` or Home |
+| switch the up axis (Y / Z) | `u` |
+
+- The subtitle shows the size and the triangle count; the **properties** button adds volume,
+  surface area, vertices, objects, and whether the mesh is **closed**: open edges (holes) and
+  non-manifold edges are counted and highlighted, because such a mesh does not print well.
+- Units: 3MF and glTF say what they use; STL, OBJ and PLY do not, and millimetres are assumed.
+- STL, PLY and 3MF are shown Z-up (3D printing, CAD), OBJ and glTF Y-up.
+- 3MF: components and objects in separate `.model` files (the production extension, as Bambu
+  Studio and OrcaSlicer save them), transforms, colours of base materials and colour groups,
+  title / designer / application metadata. Per-triangle painting is not shown.
+- OBJ colours come from the `.mtl` file when it sits next to it; glTF uses the base colour of
+  each material. Textures are not loaded.
+- Loading runs in a worker thread: 2 million triangles take about a second, with about 300 MB at
+  the peak. Meshes above 30 million triangles are refused.
+- Without OpenGL the plugin shows the numbers instead of the model. If the plugin fails, the
+  `3mf` script (the plate thumbnail saved by the slicer) is tried.
 
 ## Commands
 
@@ -248,7 +276,8 @@ Rules:
 | `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
 | `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
-| `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` |
+| `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
+| `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` (fallback for `model3d`) |
 
 ## Architecture
 
@@ -266,6 +295,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        plugins/mod.rs    scripts.rs     script discovery, process (gio::Subprocess), timeout,
        ├ video.rs                       kill when the user moves on, output parsing
        ├ pdf.rs
+       ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)
 ```
@@ -285,9 +315,8 @@ Very old Nautilus versions use `ShowFile(ssb)` and are not supported.
 - Scripts are not sandboxed: they run with your permissions. Next step: `bwrap`, like GNOME
   thumbnailers.
 - No result cache (suggested key: path + mtime).
-- New kinds of preview: rendered Markdown (WebKit), tables (CSV, SQLite), 3D models (glTF/GLB),
-  multiple pages (every plate of a 3MF).
-- Audio: a plugin for `audio/*` with cover art and tags.
+- 3D models: 3MF per-triangle colours, textures, plates of a 3MF one by one, a ground grid.
+- More previewers: see the issues on GitHub, one per format.
 - Archives: passwords; preview the selected entry inside sbircia (with the same previewers)
   instead of opening it in another app.
 - Nautilus signals `NavigateTo` (Enter on a folder), `Rename`, `Trash`: defined, not sent yet.

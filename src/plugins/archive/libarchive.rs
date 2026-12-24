@@ -205,6 +205,32 @@ pub fn list(archive: &Path, limit: usize) -> anyhow::Result<(Vec<Entry>, bool)> 
     Ok((entries, false))
 }
 
+/// Read into memory every regular file whose normalized path satisfies `want`, in one
+/// pass. Fails if their total size goes over `max_total` bytes (zip bombs).
+pub fn read_files(
+    archive: &Path,
+    want: impl Fn(&str) -> bool,
+    max_total: u64,
+) -> anyhow::Result<std::collections::HashMap<String, Vec<u8>>> {
+    let mut reader = Reader::open(archive)?;
+    let mut files = std::collections::HashMap::new();
+    let mut total = 0u64;
+    while let Some(entry) = reader.next()? {
+        let path = normalize(&entry.path).filter(|p| entry.kind == Kind::File && want(p));
+        let Some(path) = path else {
+            reader.skip();
+            continue;
+        };
+        let mut data = Vec::with_capacity(entry.size.unwrap_or(0).min(64 << 20) as usize);
+        total += reader.copy_data(&mut data).with_context(|| entry.path.clone())?;
+        if total > max_total {
+            bail!("the archive content is larger than {} MB", max_total >> 20);
+        }
+        files.insert(path, data);
+    }
+    Ok(files)
+}
+
 /// Extract `target` (a file or a whole folder; "" = everything) so that `target` itself
 /// becomes `dest`. Returns the number of entries written.
 /// Symlinks and special files are skipped: we only need regular files and folders.

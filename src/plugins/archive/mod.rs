@@ -9,7 +9,7 @@
 //! or Ctrl+F / "/" to search). In the list: ↑ ↓ move, → expands, ← collapses or goes to
 //! the parent, Enter opens; Esc gives the arrows back to Nautilus.
 
-mod libarchive;
+pub(super) mod libarchive;
 
 use super::{LocalBoxFuture, Plugin};
 use crate::registry::Manifest;
