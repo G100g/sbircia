@@ -48,6 +48,11 @@ fn main() -> glib::ExitCode {
             Some(path) => {
                 // Development mode: one file, quit when the window closes.
                 win.set_quit_on_hide(true);
+                // Keep the window state alive: callbacks only hold weak references to it.
+                let keep = win.clone();
+                app.connect_shutdown(move |_| {
+                    let _ = &keep;
+                });
                 win.show_file(gio::File::for_commandline_arg(path), None, None);
             }
             None => {
