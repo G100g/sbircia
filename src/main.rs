@@ -8,6 +8,7 @@ mod dbus;
 mod meta;
 mod plugins;
 mod render;
+mod view;
 mod window;
 mod zoom;
 
@@ -28,7 +29,7 @@ fn main() -> glib::ExitCode {
         }
         Some("--list-plugins") => {
             for p in plugins::Registry::load().plugins() {
-                println!("{:>4}  {:<16} {}", p.manifest.priority, p.manifest.name, p.dir.display());
+                println!("{:>4}  {:<16} {}", p.manifest.priority, p.manifest.name, p.origin());
             }
             return glib::ExitCode::SUCCESS;
         }

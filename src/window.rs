@@ -3,6 +3,7 @@
 use crate::meta::FileMeta;
 use crate::plugins::Registry;
 use crate::render;
+use crate::view::{Host, KeyResult, View, WidgetView};
 use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gdk, gio, glib};
@@ -18,7 +19,13 @@ const DEFAULT_HEIGHT: i32 = 650;
 pub struct Inner {
     window: adw::Window,
     title: adw::WindowTitle,
-    toolbar: adw::ToolbarView,
+    header: adw::HeaderBar,
+    /// Wraps the view, so views can show toasts.
+    toasts: adw::ToastOverlay,
+    host: Host,
+    /// What is on screen, and the header widgets it added.
+    view: RefCell<Option<Rc<dyn View>>>,
+    header_extra: RefCell<Vec<gtk::Widget>>,
     open_button: adw::SplitButton,
     /// File currently shown (for the Open button).
     file: RefCell<Option<gio::File>>,
@@ -58,6 +65,8 @@ impl PreviewWindow {
         header.pack_end(&open_button);
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
+        let toasts = adw::ToastOverlay::new();
+        toolbar.set_content(Some(&toasts));
 
         let window = adw::Window::builder()
             .application(app)
@@ -66,11 +75,16 @@ impl PreviewWindow {
             .content(&toolbar)
             .hide_on_close(true)
             .build();
+        let host = Host::new(window.clone().upcast(), toasts.clone());
 
         let this = Self(Rc::new(Inner {
             window,
             title,
-            toolbar,
+            header,
+            toasts,
+            host,
+            view: RefCell::new(None),
+            header_extra: RefCell::new(Vec::new()),
             open_button,
             file: RefCell::new(None),
             app: RefCell::new(None),
@@ -144,10 +158,39 @@ impl PreviewWindow {
     }
 
     fn zoom(&self, action: &str) -> glib::Propagation {
-        match self.0.toolbar.content() {
+        match self.0.toasts.child() {
             Some(content) if content.activate_action(action, None).is_ok() => glib::Propagation::Stop,
             _ => glib::Propagation::Proceed,
         }
+    }
+
+    /// Put `view` on screen. The previous view is unloaded (stops a video, …).
+    fn set_view(&self, view: Box<dyn View>) {
+        let view: Rc<dyn View> = Rc::from(view);
+        if let Some(old) = self.0.view.replace(Some(view.clone())) {
+            old.unload();
+        }
+        for w in self.0.header_extra.take() {
+            self.0.header.remove(&w);
+        }
+        // pack_end goes right to left: reverse so the view's order is kept on screen.
+        let extra = view.header_widgets();
+        for w in extra.iter().rev() {
+            self.0.header.pack_end(w);
+        }
+        self.0.header_extra.replace(extra);
+        self.0.toasts.set_child(Some(&view.widget()));
+        // GTK would focus the first focusable child (a search entry, a list): the arrows
+        // would stop navigating Nautilus. The user gives focus to the view by clicking it.
+        GtkWindowExt::set_focus(&self.0.window, gtk::Widget::NONE);
+    }
+
+    fn set_status(&self, title: &str, description: &str) {
+        self.set_view(Box::new(WidgetView(render::status_widget(title, description))));
+    }
+
+    fn current_view(&self) -> Option<Rc<dyn View>> {
+        self.0.view.borrow().clone()
     }
 
     fn setup_keys(&self) {
@@ -155,9 +198,17 @@ impl PreviewWindow {
         // Capture phase: arrows navigate even when a text view has focus.
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(&self.0);
-        keys.connect_key_pressed(move |_, key, _, _| {
+        keys.connect_key_pressed(move |_, key, _, state| {
             let Some(inner) = weak.upgrade() else { return glib::Propagation::Proceed };
             let this = PreviewWindow(inner);
+            // The view first: a list or a text entry with focus needs arrows, Enter, letters.
+            if let Some(view) = this.current_view() {
+                match view.key_pressed(key, state) {
+                    KeyResult::Handled => return glib::Propagation::Stop,
+                    KeyResult::PassThrough => return glib::Propagation::Proceed,
+                    KeyResult::Ignored => {}
+                }
+            }
             let direction = match key {
                 gdk::Key::Escape | gdk::Key::space => {
                     this.hide();
@@ -191,6 +242,12 @@ impl PreviewWindow {
     }
 
     fn setup_visibility(&self) {
+        // When shown, GTK focuses the first focusable widget (the archive search entry…):
+        // undo it, the arrows belong to Nautilus until the user clicks the content.
+        self.0.window.connect_map(|w| {
+            let w = w.clone();
+            glib::idle_add_local_once(move || GtkWindowExt::set_focus(&w, gtk::Widget::NONE));
+        });
         let weak = Rc::downgrade(&self.0);
         self.0.window.connect_visible_notify(move |w| {
             let Some(inner) = weak.upgrade() else { return };
@@ -207,6 +264,8 @@ impl PreviewWindow {
                 if let Some(job) = inner.job.take() {
                     job.abort();
                 }
+                // Stop and free the view (a video must not keep playing in a hidden window).
+                PreviewWindow(inner.clone()).set_view(Box::new(WidgetView(adw::Bin::new().upcast())));
                 if inner.quit_on_hide.get() {
                     if let Some(app) = w.application() {
                         app.quit();
@@ -267,7 +326,7 @@ impl PreviewWindow {
         self.0.open_button.set_label("Apri");
         self.0.title.set_title(&name);
         self.0.title.set_subtitle("");
-        self.0.toolbar.set_content(Some(&render::status_widget("Caricamento…", &name)));
+        self.set_status("Caricamento…", &name);
 
         if let Some(token) = activation_token.filter(|t| !t.is_empty()) {
             self.0.window.set_startup_id(&token);
@@ -280,7 +339,7 @@ impl PreviewWindow {
             let meta = match FileMeta::query(&file).await {
                 Ok(m) => m,
                 Err(e) => {
-                    this.0.toolbar.set_content(Some(&render::status_widget("Impossibile leggere il file", &format!("{e:#}"))));
+                    this.set_status("Impossibile leggere il file", &format!("{e:#}"));
                     return;
                 }
             };
@@ -289,9 +348,13 @@ impl PreviewWindow {
                 this.0.open_button.set_label(&format!("Apri con {}", app.display_name()));
             }
             this.0.app.replace(app);
-            let resolved = render::resolve(&this.0.registry, &meta).await;
-            this.0.title.set_subtitle(&format!("{} · {}", meta.mime, resolved.source));
-            this.0.toolbar.set_content(Some(&render::widget_for(&resolved, &meta)));
+            let resolved = render::resolve(&this.0.registry, &meta, &this.0.host).await;
+            let subtitle = match resolved.view.description() {
+                Some(d) => format!("{d} · {}", resolved.source),
+                None => format!("{} · {}", meta.mime, resolved.source),
+            };
+            this.0.title.set_subtitle(&subtitle);
+            this.set_view(resolved.view);
         });
         self.0.job.replace(Some(handle));
     }

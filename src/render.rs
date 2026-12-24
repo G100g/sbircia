@@ -2,6 +2,7 @@
 
 use crate::meta::FileMeta;
 use crate::plugins::Registry;
+use crate::view::{Host, View, WidgetView};
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use sourceview5::prelude::*;
@@ -10,29 +11,25 @@ use std::io::Read;
 /// Max bytes read by the built-in text viewer.
 const TEXT_LIMIT: u64 = 512 * 1024;
 
-/// The small set of things the core knows how to display.
-/// Plugins convert any file into one of these.
+/// What an external plugin (or a built-in renderer) produces: the static things the core
+/// knows how to display. Native plugins build their own `View` instead.
 pub enum Preview {
     Image(gdk::Texture),
     Text { content: String, lang: Option<String> },
 }
 
 pub struct Resolved {
-    pub preview: Option<Preview>,
+    pub view: Box<dyn View>,
     /// Who produced the preview ("plugin 3mf", "built-in image", ...).
     pub source: String,
-    /// Errors from plugins that were tried and failed.
-    pub errors: Vec<String>,
 }
 
-pub async fn resolve(registry: &Registry, meta: &FileMeta) -> Resolved {
+pub async fn resolve(registry: &Registry, meta: &FileMeta, host: &Host) -> Resolved {
     let mut errors = Vec::new();
 
     for plugin in registry.matching(meta) {
-        match plugin.run(meta).await {
-            Ok(preview) => {
-                return Resolved { preview: Some(preview), source: format!("plugin {}", plugin.manifest.name), errors }
-            }
+        match plugin.load(meta, host).await {
+            Ok(view) => return Resolved { view, source: format!("plugin {}", plugin.manifest.name) },
             Err(e) => {
                 let msg = format!("{}: {e:#}", plugin.manifest.name);
                 eprintln!("sbircia: {msg}");
@@ -45,7 +42,10 @@ pub async fn resolve(registry: &Registry, meta: &FileMeta) -> Resolved {
         let path = meta.path.clone();
         match gio::spawn_blocking(move || gdk::Texture::from_filename(path).map_err(|e| e.to_string())).await {
             Ok(Ok(tex)) => {
-                return Resolved { preview: Some(Preview::Image(tex)), source: "built-in image".into(), errors }
+                return Resolved {
+                    view: view_for_preview(Preview::Image(tex), meta),
+                    source: "built-in image".into(),
+                }
             }
             Ok(Err(e)) => errors.push(format!("built-in image: {e}")),
             Err(_) => errors.push("built-in image: loader panicked".into()),
@@ -56,14 +56,14 @@ pub async fn resolve(registry: &Registry, meta: &FileMeta) -> Resolved {
         let path = meta.path.clone();
         if let Ok(Ok(content)) = gio::spawn_blocking(move || read_text(&path)).await {
             return Resolved {
-                preview: Some(Preview::Text { content, lang: None }),
+                view: view_for_preview(Preview::Text { content, lang: None }, meta),
                 source: "built-in text".into(),
-                errors,
             };
         }
     }
 
-    Resolved { preview: None, source: "file info".into(), errors }
+    let view = Box::new(WidgetView(info_widget(meta, &errors)));
+    Resolved { view, source: "file info".into() }
 }
 
 fn read_text(path: &std::path::Path) -> std::io::Result<String> {
@@ -72,16 +72,12 @@ fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
-pub fn widget_for(resolved: &Resolved, meta: &FileMeta) -> gtk::Widget {
-    match &resolved.preview {
-        Some(Preview::Image(texture)) => image_widget(texture),
-        Some(Preview::Text { content, lang }) => text_widget(content, lang.as_deref(), meta),
-        None => info_widget(meta, &resolved.errors),
-    }
-}
-
-fn image_widget(texture: &gdk::Texture) -> gtk::Widget {
-    crate::zoom::image_view(texture)
+pub fn view_for_preview(preview: Preview, meta: &FileMeta) -> Box<dyn View> {
+    let widget = match preview {
+        Preview::Image(texture) => crate::zoom::image_view(&texture),
+        Preview::Text { content, lang } => text_widget(&content, lang.as_deref(), meta),
+    };
+    Box::new(WidgetView(widget))
 }
 
 fn text_widget(content: &str, lang: Option<&str>, meta: &FileMeta) -> gtk::Widget {
