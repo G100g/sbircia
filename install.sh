@@ -5,7 +5,9 @@
 set -eu
 
 BIN="$HOME/.local/bin/sbircia"
-PLUGINS="${XDG_DATA_HOME:-$HOME/.local/share}/sbircia/plugins"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/sbircia"
+SCRIPTS="$DATA/scripts"
+OLD_PLUGINS="$DATA/plugins"   # before scripts were called scripts
 SERVICE="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
 
 reload_bus() {
@@ -28,7 +30,7 @@ stop_previewer() {
 
 if [ "${1:-}" = "uninstall" ]; then
     rm -f "$BIN" "$SERVICE"
-    rm -rf "$PLUGINS"
+    rm -rf "$SCRIPTS" "$OLD_PLUGINS"
     stop_previewer
     echo "sbircia removed."
     exit 0
@@ -39,11 +41,16 @@ cargo build --release
 
 install -Dm755 target/release/sbircia "$BIN"
 
-mkdir -p "$PLUGINS"
-# Bundled plugins that became native: an old copy with the same name would override them.
-if [ -f "$PLUGINS/archive/list.sh" ]; then rm -rf "$PLUGINS/archive"; fi
-cp -r plugins/. "$PLUGINS/"
-chmod +x "$PLUGINS"/*/*.sh
+mkdir -p "$SCRIPTS"
+cp -r scripts/. "$SCRIPTS/"
+chmod +x "$SCRIPTS"/*/*.sh
+
+# Old layout: remove the copies this script installed there, keep anything else.
+if [ -d "$OLD_PLUGINS" ]; then
+    rm -rf "$OLD_PLUGINS/3mf" "$OLD_PLUGINS/pdf" "$OLD_PLUGINS/archive"
+    rmdir "$OLD_PLUGINS" 2>/dev/null \
+    || echo "Note: $OLD_PLUGINS is no longer read. Move your scripts to $SCRIPTS and rename plugin.toml to script.toml."
+fi
 
 # The user D-Bus directory has priority over /usr/share: Sushi stays installed but unused.
 mkdir -p "$(dirname "$SERVICE")"
@@ -51,4 +58,4 @@ sed "s|@BIN@|$BIN|" data/org.gnome.NautilusPreviewer.service.in > "$SERVICE"
 
 stop_previewer
 echo "Installed. Open Nautilus, select a file, press the space bar."
-echo "Plugins: $PLUGINS   (list: sbircia --list-plugins)"
+echo "Scripts: $SCRIPTS   (plugins and scripts: sbircia --list)"

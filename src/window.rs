@@ -1,7 +1,7 @@
 //! The preview window. Hidden instead of destroyed, so the next preview opens instantly.
 
 use crate::meta::FileMeta;
-use crate::plugins::Registry;
+use crate::registry::Registry;
 use crate::render;
 use crate::view::{Host, KeyResult, View, WidgetView};
 use adw::prelude::*;
@@ -312,7 +312,7 @@ impl PreviewWindow {
     }
 
     pub fn show_file(&self, file: gio::File, activation_token: Option<String>, parent: Option<String>) {
-        // Cancel the previous preview (also kills its plugin process).
+        // Cancel the previous preview (also kills a running script).
         if let Some(job) = self.0.job.take() {
             job.abort();
         }

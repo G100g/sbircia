@@ -1,4 +1,4 @@
-//! Native plugin: video player.
+//! Plugin: video player.
 //!
 //! `gtk::MediaFile` is GTK's media backend (GStreamer through GstPlay, built into GTK on
 //! Arch): hardware decoding where GStreamer has it (VA-API), every codec of the installed
@@ -11,7 +11,8 @@
 //!   Home           back to the start
 //!   m              mute
 
-use super::{LocalBoxFuture, Manifest, NativePlugin};
+use super::{LocalBoxFuture, Plugin};
+use crate::registry::Manifest;
 use crate::meta::FileMeta;
 use crate::view::{Host, KeyResult, View};
 use anyhow::bail;
@@ -25,9 +26,9 @@ const SEC: i64 = 1_000_000; // GtkMediaStream timestamps are in µs
 
 pub struct VideoPlugin;
 
-impl NativePlugin for VideoPlugin {
+impl Plugin for VideoPlugin {
     fn manifest(&self) -> Manifest {
-        Manifest::native(
+        Manifest::new(
             "video",
             &["video/*"],
             // When the system does not know the type. Not "ts": it is also TypeScript.

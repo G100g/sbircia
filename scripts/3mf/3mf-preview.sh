@@ -1,5 +1,5 @@
 #!/bin/sh
-# sbircia plugin: 3MF preview.
+# sbircia script: 3MF preview.
 # A 3MF file is a ZIP. Slicers save a PNG of the plate inside it.
 # Requires: unzip
 f="$1"

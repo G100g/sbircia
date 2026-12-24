@@ -1,4 +1,4 @@
-//! sbircia — plugin-first file previewer for GNOME Nautilus.
+//! sbircia — file previewer for GNOME Nautilus, extended with plugins and scripts.
 //!
 //! Two modes:
 //!   sbircia            D-Bus service (org.gnome.NautilusPreviewer), started by Nautilus
@@ -7,7 +7,9 @@
 mod dbus;
 mod meta;
 mod plugins;
+mod registry;
 mod render;
+mod scripts;
 mod view;
 mod window;
 mod zoom;
@@ -24,12 +26,12 @@ fn main() -> glib::ExitCode {
 
     match file_arg.as_deref() {
         Some("-h" | "--help") => {
-            println!("Uso: sbircia [FILE]\n\nSenza argomenti parte come servizio D-Bus per Nautilus.");
+            println!("Uso: sbircia [FILE]\n      sbircia --list   plugin e script trovati\n\nSenza argomenti parte come servizio D-Bus per Nautilus.");
             return glib::ExitCode::SUCCESS;
         }
-        Some("--list-plugins") => {
-            for p in plugins::Registry::load().plugins() {
-                println!("{:>4}  {:<16} {}", p.manifest.priority, p.manifest.name, p.origin());
+        Some("--list" | "--list-plugins") => {
+            for p in registry::Registry::load().previewers() {
+                println!("{:>4}  {:<7} {:<16} {}", p.manifest.priority, p.kind_name(), p.manifest.name, p.origin());
             }
             return glib::ExitCode::SUCCESS;
         }
@@ -42,7 +44,7 @@ fn main() -> glib::ExitCode {
         .build();
 
     app.connect_activate(move |app| {
-        let registry = Rc::new(plugins::Registry::load());
+        let registry = Rc::new(registry::Registry::load());
         let win = window::PreviewWindow::new(app, registry);
 
         match &file_arg {

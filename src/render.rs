@@ -1,7 +1,7 @@
-//! What a preview is, how to find one (plugins first, then built-ins), and how to show it.
+//! What a preview is, how to find one (plugins and scripts first, then built-ins), and how to show it.
 
 use crate::meta::FileMeta;
-use crate::plugins::Registry;
+use crate::registry::Registry;
 use crate::view::{Host, View, WidgetView};
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -11,8 +11,8 @@ use std::io::Read;
 /// Max bytes read by the built-in text viewer.
 const TEXT_LIMIT: u64 = 512 * 1024;
 
-/// What an external plugin (or a built-in renderer) produces: the static things the core
-/// knows how to display. Native plugins build their own `View` instead.
+/// What a script (or a built-in renderer) produces: the static things the core knows how
+/// to display. Plugins build their own `View` instead.
 pub enum Preview {
     Image(gdk::Texture),
     Text { content: String, lang: Option<String> },
@@ -20,18 +20,20 @@ pub enum Preview {
 
 pub struct Resolved {
     pub view: Box<dyn View>,
-    /// Who produced the preview ("plugin 3mf", "built-in image", ...).
+    /// Who produced the preview ("plugin video", "script pdf", "built-in image", ...).
     pub source: String,
 }
 
 pub async fn resolve(registry: &Registry, meta: &FileMeta, host: &Host) -> Resolved {
     let mut errors = Vec::new();
 
-    for plugin in registry.matching(meta) {
-        match plugin.load(meta, host).await {
-            Ok(view) => return Resolved { view, source: format!("plugin {}", plugin.manifest.name) },
+    for previewer in registry.matching(meta) {
+        match previewer.load(meta, host).await {
+            Ok(view) => {
+                return Resolved { view, source: format!("{} {}", previewer.kind_name(), previewer.manifest.name) }
+            }
             Err(e) => {
-                let msg = format!("{}: {e:#}", plugin.manifest.name);
+                let msg = format!("{}: {e:#}", previewer.manifest.name);
                 eprintln!("sbircia: {msg}");
                 errors.push(msg);
             }

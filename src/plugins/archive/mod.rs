@@ -1,4 +1,4 @@
-//! Native plugin: archive browser (zip, 7z, rar, tar.*, … through libarchive).
+//! Plugin: archive browser (zip, 7z, rar, tar.*, … through libarchive).
 //!
 //! A tree of the content in a `gtk::ColumnView` (name, size, date), sortable columns,
 //! search. On every file: double click / Enter opens it with the default app (extracted
@@ -11,7 +11,8 @@
 
 mod libarchive;
 
-use super::{LocalBoxFuture, Manifest, NativePlugin};
+use super::{LocalBoxFuture, Plugin};
+use crate::registry::Manifest;
 use crate::meta::FileMeta;
 use crate::view::{Host, KeyResult, View};
 use adw::prelude::*;
@@ -32,9 +33,9 @@ const CACHE_MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 
 pub struct ArchivePlugin;
 
-impl NativePlugin for ArchivePlugin {
+impl Plugin for ArchivePlugin {
     fn manifest(&self) -> Manifest {
-        Manifest::native(
+        Manifest::new(
             "archive",
             &[
                 "application/zip",

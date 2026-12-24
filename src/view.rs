@@ -1,6 +1,6 @@
 //! What the window shows: a `View`.
 //!
-//! Every preview — an image produced by an external plugin, a video player, an archive
+//! Every preview — an image produced by a script, a video player, an archive
 //! browser — ends up as a `View`. The window owns exactly one at a time and tells it when
 //! it goes away (`unload`), so a view can stop playback, kill workers, free memory.
 
