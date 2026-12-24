@@ -16,6 +16,8 @@ pub struct FileMeta {
     pub size: u64,
     /// Lowercase extension without the dot ("3mf"), or "".
     pub extension: String,
+    /// Last modification, Unix seconds (0 if unknown).
+    pub mtime: i64,
 }
 
 impl FileMeta {
@@ -26,7 +28,7 @@ impl FileMeta {
 
         let info = file
             .query_info_future(
-                "standard::content-type,standard::display-name,standard::size",
+                "standard::content-type,standard::display-name,standard::size,time::modified",
                 gio::FileQueryInfoFlags::NONE,
                 glib::Priority::DEFAULT,
             )
@@ -48,6 +50,7 @@ impl FileMeta {
             uri: file.uri().to_string(),
             name: info.display_name().to_string(),
             size: info.size().max(0) as u64,
+            mtime: info.modification_date_time().map(|d| d.to_unix()).unwrap_or(0),
             path,
             content_type,
             mime,

@@ -10,6 +10,7 @@ mod plugins;
 mod registry;
 mod render;
 mod scripts;
+mod thumbnail;
 mod view;
 mod window;
 mod zoom;

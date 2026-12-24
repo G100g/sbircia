@@ -25,6 +25,7 @@ sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive \
     poppler-glib unzip
 ```
 
+- `gnome-desktop-4`: system thumbnails for formats without a previewer (installed with Nautilus)
 - `libarchive`: `archive` plugin (already installed: pacman depends on it)
 - `gst-*`: codecs for the `video` plugin (add `gst-plugins-ugly` for a few more formats)
 - `poppler-glib`: `pdf` plugin
@@ -90,8 +91,11 @@ the preview. The window subtitle shows duration and resolution.
 
 ### Archives (`archive` plugin)
 
-zip, 7z, rar, tar.\*, iso, deb, cpio: a tree of the content with size and date, sortable
-columns, search.
+zip, 7z, rar, tar.\*, iso, deb, cpio, jar, apk: a tree of the content with size and date,
+sortable columns, search.
+
+Documents that are zip files inside (ODT, DOCX, EPUB, Keynote, OpenRaster…) are *not* opened
+as archives: they get their own previewer or the system thumbnail (see below).
 
 | Action | How |
 |---|---|
@@ -180,7 +184,28 @@ disabled = ["video", "pdf"]
 1. All previewers that accept the file (MIME type or extension) are tried by priority, highest first.
 2. The first that succeeds wins. An error, a timeout or invalid output moves on to the next one.
 3. Then the built-in renderers: images (GdkTexture), text (GtkSourceView).
-4. Last, an info card with the file type, size, and the errors of every previewer that failed.
+4. Then the **system thumbnail**, the same picture Nautilus shows in its grid (see below).
+5. Last, an info card with the file type, size, date, and the errors of every previewer that failed.
+
+A MIME type in a manifest also matches its subtypes ("text/plain" matches "text/x-python"),
+unless the previewer sets `subtypes = false`: the `archive` plugin does, because ODT, DOCX and
+EPUB are subtypes of `application/zip` but an archive browser is not a preview of a document.
+
+### System thumbnails
+
+When no previewer knows a format, sbircia shows its thumbnail, with type, size and date below.
+It uses GNOME's thumbnail factory (`libgnome-desktop-4`, the library Nautilus uses), so:
+
+- a thumbnail already in `~/.cache/thumbnails` is shown at once (the largest available, only if
+  it matches the file's modification time);
+- otherwise, if a thumbnailer is installed for the type (`/usr/share/thumbnailers/*.thumbnailer`:
+  FreeCAD, f3d, LibreOffice / gsf-office, ffmpegthumbnailer, Papers, glycin…), it runs in the
+  same `bwrap` sandbox Nautilus uses, and the result is saved in the shared cache, Nautilus
+  included;
+- a failed attempt is remembered (like Nautilus does) until the file changes.
+
+So any format that has a thumbnailer gets a preview in sbircia, with no code in sbircia.
+Without `libgnome-desktop-4` (it comes with Nautilus) this step is skipped.
 
 Names are unique. A script with the same `name` as a plugin replaces it. A script in
 `~/.local/share` replaces a system one with the same name.
@@ -199,6 +224,7 @@ name = "myformat"                               # same name as a plugin = replac
 mime = ["application/x-myformat", "text/*"]     # exact, parent types, or prefix/*
 extensions = ["mfm"]                            # optional, useful when the MIME type is unknown
 priority = 50                                   # higher = tried first (default 50)
+subtypes = true                                 # false: only the listed MIME types, not subtypes
 exec = ["./preview.sh", "%i", "%s"]             # %i path, %u URI, %m MIME type, %s size (px)
 timeout_ms = 5000                               # default 5000
 ```
@@ -288,7 +314,8 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
                        │          one View at a time, unload() when it changes; keys go to the view first
                      view.rs      View trait, KeyResult, Host
                        │
-                   render.rs      resolve(): previewers by priority → built-ins → info card
+                   render.rs      resolve(): previewers by priority → built-ins → thumbnail → info card
+                       │          thumbnail.rs  system thumbnails (libgnome-desktop-4, loaded at runtime)
                        │
                  registry.rs      previewers = plugins + scripts; matching, overrides, config.toml
                   │        │

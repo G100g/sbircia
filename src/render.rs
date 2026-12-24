@@ -1,4 +1,7 @@
-//! What a preview is, how to find one (plugins and scripts first, then built-ins), and how to show it.
+//! What a preview is, how to find one, and how to show it.
+//!
+//! Order: plugins and scripts (by priority) → built-in image → built-in text →
+//! system thumbnail (see `thumbnail.rs`) → file info card.
 
 use crate::meta::FileMeta;
 use crate::registry::Registry;
@@ -64,8 +67,79 @@ pub async fn resolve(registry: &Registry, meta: &FileMeta, host: &Host) -> Resol
         }
     }
 
+    // Nobody knows the format: the thumbnail Nautilus would show, if a thumbnailer exists.
+    let (uri, mime, mtime) = (meta.uri.clone(), meta.mime.clone(), meta.mtime);
+    match gio::spawn_blocking(move || match crate::thumbnail::find_or_generate(&uri, &mime, mtime) {
+        crate::thumbnail::Outcome::Found(path) => gdk::Texture::from_filename(&path).map(Some).map_err(|e| e.to_string()),
+        crate::thumbnail::Outcome::Unavailable => Ok(None),
+        crate::thumbnail::Outcome::Failed(msg) => Err(msg),
+    })
+    .await
+    {
+        Ok(Ok(Some(texture))) => {
+            return Resolved { view: Box::new(WidgetView(thumbnail_widget(&texture, meta))), source: "thumbnail".into() }
+        }
+        Ok(Ok(None)) => {}
+        Ok(Err(e)) => errors.push(format!("thumbnail: {e}")),
+        Err(_) => errors.push("thumbnail: thumbnailer panicked".into()),
+    }
+
     let view = Box::new(WidgetView(info_widget(meta, &errors)));
     Resolved { view, source: "file info".into() }
+}
+
+/// Type, size, date: what the info card and the thumbnail view say about any file.
+fn file_details(meta: &FileMeta) -> Vec<String> {
+    let mut lines = Vec::new();
+    let description = gio::content_type_get_description(&meta.content_type);
+    if description.as_str() != meta.mime {
+        lines.push(format!("{description}  ({})", meta.mime));
+    } else {
+        lines.push(meta.mime.clone());
+    }
+    lines.push(format!("{}  ({} byte)", glib::format_size(meta.size), meta.size));
+    if meta.mtime > 0 {
+        let date = glib::DateTime::from_unix_local(meta.mtime)
+            .ok()
+            .and_then(|d| d.format("%e %B %Y, %H:%M").ok())
+            .map(|s| s.trim().to_string());
+        if let Some(date) = date {
+            lines.push(format!("modificato il {date}"));
+        }
+    }
+    lines
+}
+
+/// The system thumbnail, as large as it is (never upscaled), with the file details.
+fn thumbnail_widget(texture: &gdk::Texture, meta: &FileMeta) -> gtk::Widget {
+    let picture = gtk::Picture::builder()
+        .paintable(texture)
+        .content_fit(gtk::ContentFit::ScaleDown)
+        .can_shrink(true)
+        .vexpand(true)
+        .build();
+    let details = gtk::Label::builder()
+        .label(file_details(meta).join("\n"))
+        .justify(gtk::Justification::Center)
+        .wrap(true)
+        .selectable(true)
+        .build();
+    details.add_css_class("dim-label");
+    let note = gtk::Label::new(Some("Miniatura di sistema: nessuna anteprima specifica per questo formato"));
+    note.add_css_class("caption");
+    note.add_css_class("dim-label");
+    let column = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .margin_top(24)
+        .margin_bottom(24)
+        .margin_start(24)
+        .margin_end(24)
+        .build();
+    column.append(&picture);
+    column.append(&details);
+    column.append(&note);
+    column.upcast()
 }
 
 fn read_text(path: &std::path::Path) -> std::io::Result<String> {
@@ -115,11 +189,11 @@ fn info_widget(meta: &FileMeta, errors: &[String]) -> gtk::Widget {
         .map(|s| s.to_string())
         .unwrap_or_else(|| "text-x-generic".into());
 
-    let mut description = format!(
-        "{}\n{}",
-        glib::markup_escape_text(&meta.mime),
-        glib::format_size(meta.size)
-    );
+    let mut description = file_details(meta)
+        .iter()
+        .map(|l| glib::markup_escape_text(l).to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
     if !errors.is_empty() {
         description.push_str("\n\n<small>");
         for e in errors {

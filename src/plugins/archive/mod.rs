@@ -53,10 +53,16 @@ impl Plugin for ArchivePlugin {
                 "application/x-cpio",
                 "application/vnd.debian.binary-package",
                 "application/x-iso9660-image",
+                // Containers that are really archives (for developers), listed one by one.
+                "application/java-archive",
+                "application/vnd.android.package-archive",
             ],
-            &["zip", "7z", "rar", "tar", "tgz", "tbz2", "txz", "tzst", "cpio"],
+            &["zip", "7z", "rar", "tar", "tgz", "tbz2", "txz", "tzst", "cpio", "jar", "apk"],
             20,
         )
+        // Not the subtypes: ODT, DOCX, EPUB, Keynote… are zip files but documents: they get
+        // their own previewer, or the system thumbnail.
+        .exact_types()
     }
 
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {

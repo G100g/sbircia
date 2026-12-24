@@ -35,6 +35,15 @@ pub struct Manifest {
     /// Higher is tried first.
     #[serde(default = "default_priority")]
     pub priority: i32,
+    /// Accept subtypes of the listed MIME types too (default). Off for previewers of a
+    /// container format: ODT, DOCX, EPUB, JAR are subtypes of application/zip, but an
+    /// archive browser is not a preview of a document.
+    #[serde(default = "default_true")]
+    pub subtypes: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_priority() -> i32 {
@@ -48,7 +57,14 @@ impl Manifest {
             mime: mime.iter().map(|s| s.to_string()).collect(),
             extensions: extensions.iter().map(|s| s.to_string()).collect(),
             priority,
+            subtypes: true,
         }
+    }
+
+    /// Only the listed MIME types, not their subtypes (see `subtypes`).
+    pub fn exact_types(mut self) -> Self {
+        self.subtypes = false;
+        self
     }
 
     pub fn accepts(&self, meta: &FileMeta) -> bool {
@@ -56,7 +72,7 @@ impl Manifest {
             .extensions
             .iter()
             .any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(&meta.extension));
-        ext_ok || self.mime.iter().any(|pattern| mime_matches(pattern, meta))
+        ext_ok || self.mime.iter().any(|pattern| mime_matches(pattern, meta, self.subtypes))
     }
 }
 
@@ -155,15 +171,50 @@ fn disabled_names() -> HashSet<String> {
     }
 }
 
-fn mime_matches(pattern: &str, meta: &FileMeta) -> bool {
+fn mime_matches(pattern: &str, meta: &FileMeta, subtypes: bool) -> bool {
     if let Some(prefix) = pattern.strip_suffix("/*") {
         return meta.mime.split('/').next() == Some(prefix);
     }
     if pattern == meta.mime || pattern == meta.content_type {
         return true;
     }
+    if !subtypes {
+        return false;
+    }
     // Parent types: "text/plain" also matches "text/x-python".
     gio::content_type_from_mime_type(pattern)
         .map(|ct| gio::content_type_is_a(&meta.content_type, &ct))
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meta(content_type: &str, extension: &str) -> FileMeta {
+        FileMeta {
+            path: "/x".into(),
+            uri: "file:///x".into(),
+            name: "x".into(),
+            content_type: content_type.into(),
+            mime: content_type.into(),
+            size: 0,
+            extension: extension.into(),
+            mtime: 0,
+        }
+    }
+
+    #[test]
+    fn subtypes_can_be_excluded() {
+        let odt = meta("application/vnd.oasis.opendocument.text", "odt");
+        let zip = meta("application/zip", "zip");
+        let loose = Manifest::new("a", &["application/zip"], &[], 50);
+        let exact = Manifest::new("a", &["application/zip"], &[], 50).exact_types();
+        assert!(loose.accepts(&odt), "ODT is a subtype of zip in shared-mime-info");
+        assert!(!exact.accepts(&odt));
+        assert!(exact.accepts(&zip));
+        // Wildcards and extensions are not affected.
+        assert!(Manifest::new("i", &["image/*"], &[], 50).exact_types().accepts(&meta("image/png", "png")));
+        assert!(Manifest::new("e", &[], &["odt"], 50).exact_types().accepts(&odt));
+    }
 }
