@@ -2,7 +2,7 @@
 name = "sbircia"
 version = "0.1.0"
 edition = "2021"
-description = "Plugin-first file previewer for GNOME Nautilus (drop-in replacement for Sushi)"
+description = "File previewer for GNOME Nautilus, extended with Rust plugins and external scripts (drop-in replacement for Sushi)"
 license = "GPL-3.0-or-later"
 
 [dependencies]

@@ -1,87 +1,169 @@
 # sbircia
 
-Anteprima dei file per GNOME Nautilus, **plugin-first**, scritta in Rust (GTK4 + libadwaita).
-Sostituisce Sushi: selezioni un file in Nautilus, premi la **barra spaziatrice** e si apre sbircia.
+File previewer for GNOME Nautilus, written in Rust (GTK4 + libadwaita).
+It replaces Sushi: select a file in Nautilus, press the **space bar**, and sbircia opens.
 
-Ogni formato si aggiunge con un **plugin**: una cartella con un `plugin.toml` e un eseguibile
-qualsiasi (shell, Python, Rust…). Il plugin converte il file in qualcosa che il core sa mostrare:
-un'immagine o del testo.
+Every format is handled by a **previewer**. There are two kinds, chosen with the same rules
+(MIME type, extension, priority):
 
-## Requisiti (CachyOS / Arch)
+| | Plugin | Script |
+|---|---|---|
+| What it is | Rust code compiled into sbircia | an external executable (shell, Python, …) with a `script.toml` |
+| What it shows | an interactive view: video player, archive browser, … | one image or some text |
+| How to add one | write it in `src/plugins/`, rebuild | drop a folder in `~/.local/share/sbircia/scripts/` |
+| Examples | `video`, `archive` | `pdf`, `3mf` |
+
+Plugins are compiled in, not loaded at runtime: Rust has no stable ABI, so a `.so` plugin would
+have to be built with the exact same compiler and gtk-rs versions as sbircia. Scripts cover the
+other need: a quick converter for one format, no compiling.
+
+## Requirements (CachyOS / Arch)
 
 ```sh
-sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 unzip poppler libarchive
+sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive \
+    gst-plugins-good gst-plugins-bad gst-libav \
+    unzip poppler
 ```
 
-`unzip` serve al plugin 3MF, `poppler` al plugin PDF, `libarchive` (bsdtar) al plugin archivi.
+- `libarchive`: `archive` plugin (already installed: pacman depends on it)
+- `gst-*`: codecs for the `video` plugin (add `gst-plugins-ugly` for a few more formats)
+- `unzip`: `3mf` script; `poppler` (`pdftocairo`): `pdf` script
 
-## Installazione
+## Install
 
 ```sh
-./install.sh             # compila e installa per l'utente corrente, senza root
-./install.sh uninstall   # rimuove tutto: torna Sushi
+./install.sh             # build and install for the current user, no root needed
+./install.sh uninstall   # remove everything: Sushi comes back
 ```
 
-Cosa fa `install.sh`:
+What `install.sh` does:
 
-- copia il binario in `~/.local/bin/sbircia`
-- copia i plugin in `~/.local/share/sbircia/plugins/`
-- crea `~/.local/share/dbus-1/services/org.gnome.NautilusPreviewer.service`.
-  La cartella D-Bus dell'utente ha la precedenza su `/usr/share`: Sushi resta installato ma non viene più usato.
-- chiude il previewer in esecuzione e Nautilus (`nautilus -q`)
+- copies the binary to `~/.local/bin/sbircia`
+- copies the bundled scripts to `~/.local/share/sbircia/scripts/`
+- creates `~/.local/share/dbus-1/services/org.gnome.NautilusPreviewer.service`.
+  The user D-Bus folder has priority over `/usr/share`: Sushi stays installed but is not used.
+- stops the running previewer and Nautilus (`nautilus -q`)
 
-Se Nautilus apre ancora Sushi, fai logout e login.
+If Nautilus still opens Sushi, log out and back in.
 
-## Uso
+Upgrading from a version where scripts were called plugins: `install.sh` removes the copies it
+had installed in `~/.local/share/sbircia/plugins/`. That folder is no longer read; move your own
+scripts to `scripts/` and rename `plugin.toml` to `script.toml`.
 
-| Tasto | Azione |
+## Usage
+
+| Key | Action |
 |---|---|
-| Spazio / Esc | chiude l'anteprima |
-| ← → ↑ ↓ | file precedente/successivo in Nautilus (segnale `SelectionEvent`) |
+| Space / Esc | close the preview |
+| ← → ↑ ↓ | previous / next file in Nautilus (`SelectionEvent` signal) |
+| Enter | open the file with the default app (**Open** button, top right; its arrow offers "Open with…") |
+| F11 / f | fullscreen |
+| + / − | zoom (also Ctrl+wheel, pinch, buttons bottom right) |
+| 0 / 1 | fit to window / actual size (also double click); drag to pan |
 
-Comandi utili:
+The preview reopens at 900×650 every time, never fullscreen. While you move with the arrows it
+keeps the size you gave it. The window is attached to the Nautilus window that opened it
+(`window_handle`, through xdg-foreign).
+
+A new preview never takes the keyboard focus: the arrows keep moving through Nautilus until
+you click inside the content (a list, a search field). Esc gives them back.
+
+### Video (`video` plugin)
+
+Starts playing right away; the controls appear when you move the mouse.
+
+| Key | Action |
+|---|---|
+| k / p | play / pause |
+| j / l | −10 s / +10 s |
+| Shift+← / Shift+→ | −5 s / +5 s |
+| Home | back to the start |
+| m | mute |
+
+Plain arrows still navigate Nautilus. Playback stops when you move to another file or close
+the preview. The window subtitle shows duration and resolution.
+
+### Archives (`archive` plugin)
+
+zip, 7z, rar, tar.\*, iso, deb, cpio: a tree of the content with size and date, sortable
+columns, search.
+
+| Action | How |
+|---|---|
+| open a file with its default app | double click or Enter on the row |
+| Open with… / Extract… | the ⋮ button on the row, or right click |
+| extract a folder | ⋮ → Extract folder… |
+| extract everything | **Estrai tutto…** in the header bar (creates a folder named after the archive) |
+| search | Ctrl+F or `/`; Enter or ↓ moves to the results |
+| keyboard in the list | click a row: ↑ ↓ move, → expands, ← collapses or goes to the parent folder, Esc gives the arrows back to Nautilus |
+
+- Opened files are extracted to `~/.cache/sbircia/extract/`; copies older than 24 hours are deleted.
+- Extraction never overwrites: if the name exists it uses `name (2)`.
+- Entries with `..` or an absolute path inside the archive are skipped.
+- Password-protected archives are not supported yet.
+
+## Commands
 
 ```sh
-sbircia --list-plugins     # plugin trovati, con priorità e cartella
-sbircia file.3mf           # apre un file direttamente, senza Nautilus (sviluppo)
-SBIRCIA_PLUGIN_PATH=./plugins cargo run -- file.3mf   # prova i plugin del repo
+sbircia --list                 # plugins and scripts found, with priority and origin
+sbircia file.3mf               # open one file directly, without Nautilus (development)
+SBIRCIA_SCRIPT_PATH=./scripts cargo run -- file.3mf   # try the scripts of the repo
 ```
 
-Per vedere i log del servizio: `journalctl --user -f` (oppure fai partire `sbircia` a mano da
-terminale dopo aver chiuso quello in esecuzione con `pkill -x sbircia`).
+Service logs: `journalctl --user -f` (or stop the running one with `pkill -x sbircia` and start
+`sbircia` from a terminal).
 
-## Scrivere un plugin
+## Configuration
+
+`~/.config/sbircia/config.toml` (optional):
+
+```toml
+# Turn previewers off by name (plugins or scripts).
+disabled = ["video", "pdf"]
+```
+
+## How a previewer is chosen
+
+1. All previewers that accept the file (MIME type or extension) are tried by priority, highest first.
+2. The first that succeeds wins. An error, a timeout or invalid output moves on to the next one.
+3. Then the built-in renderers: images (GdkTexture), text (GtkSourceView).
+4. Last, an info card with the file type, size, and the errors of every previewer that failed.
+
+Names are unique. A script with the same `name` as a plugin replaces it. A script in
+`~/.local/share` replaces a system one with the same name.
+
+## Writing a script
 
 ```
-~/.local/share/sbircia/plugins/
-└── mioformato/
-    ├── plugin.toml
+~/.local/share/sbircia/scripts/
+└── myformat/
+    ├── script.toml
     └── preview.sh
 ```
 
 ```toml
-name = "mioformato"
-mime = ["application/x-mioformato", "text/*"]   # esatti, tipi padre, o prefisso/*
-extensions = ["mio"]                            # opzionale, utile se il MIME è sconosciuto
-priority = 50                                   # più alto = provato prima (default 50)
-exec = ["./preview.sh", "%i", "%s"]             # %i path, %u URI, %m MIME, %s dimensione (px)
+name = "myformat"                               # same name as a plugin = replaces it
+mime = ["application/x-myformat", "text/*"]     # exact, parent types, or prefix/*
+extensions = ["mfm"]                            # optional, useful when the MIME type is unknown
+priority = 50                                   # higher = tried first (default 50)
+exec = ["./preview.sh", "%i", "%s"]             # %i path, %u URI, %m MIME type, %s size (px)
 timeout_ms = 5000                               # default 5000
 ```
 
-**Protocollo:** il plugin scrive su stdout **una riga JSON** (intestazione), poi i dati.
+The script runs in its own folder. **Protocol:** it writes **one line of JSON** on stdout
+(the header), then the data.
 
-| Intestazione | Dati dopo la riga |
+| Header | Data after the line |
 |---|---|
-| `{"kind":"image"}` | byte PNG, JPEG o TIFF |
-| `{"kind":"text","lang":"json"}` | testo UTF-8; `lang` = id GtkSourceView, opzionale |
-| `{"kind":"markdown"}` | testo Markdown (per ora mostrato con evidenziazione) |
-| `{"kind":"error","message":"..."}` | niente; sbircia prova il plugin successivo |
+| `{"kind":"image"}` | PNG, JPEG or TIFF bytes |
+| `{"kind":"text","lang":"json"}` | UTF-8 text; `lang` = GtkSourceView language id, optional |
+| `{"kind":"markdown"}` | Markdown text (shown with syntax highlighting for now) |
+| `{"kind":"error","message":"..."}` | nothing; sbircia tries the next previewer |
 
-Un codice di uscita diverso da 0, un timeout o un output non valido hanno lo stesso effetto: si
-passa al plugin successivo, poi ai renderer integrati (immagini, testo), infine alla scheda con le
-informazioni del file e l'elenco degli errori.
+A non-zero exit code, a timeout or invalid output have the same effect as `error`.
+The process is killed if the user moves to another file before it finishes.
 
-Esempio minimo (anteprima di un file `.gcode`: solo l'intestazione):
+Minimal example (preview of a `.gcode` file: its first lines):
 
 ```sh
 #!/bin/sh
@@ -89,40 +171,94 @@ printf '{"kind":"text","lang":"gcode"}\n'
 head -n 80 "$1"
 ```
 
-Un plugin con lo stesso `name` in `~/.local/share` sostituisce quello di sistema
-(`/usr/share/sbircia/plugins`). Ordine di ricerca: `$SBIRCIA_PLUGIN_PATH`, poi
-`$XDG_DATA_HOME`, poi `$XDG_DATA_DIRS`.
+Search path (first match of a name wins): `$SBIRCIA_SCRIPT_PATH` (folders separated by `:`),
+then `$XDG_DATA_HOME/sbircia/scripts`, then `$XDG_DATA_DIRS/sbircia/scripts`
+(e.g. `/usr/share/sbircia/scripts`).
 
-## Plugin inclusi
+## Writing a plugin
 
-| Plugin | Formato | Come |
-|---|---|---|
-| `3mf` | 3MF di Bambu Studio, Orca, PrusaSlicer | estrae `Metadata/plate_1.png` |
-| `pdf` | PDF | prima pagina con `pdftocairo` |
-| `archive` | zip, tar.*, 7z, rar | elenco dei file con `bsdtar` |
+A plugin implements `Plugin` (`src/plugins/mod.rs`) and returns a `View` (`src/view.rs`):
 
-## Architettura
+```rust
+pub trait Plugin {
+    fn manifest(&self) -> Manifest;   // name, MIME types, extensions, priority
+    fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>>;
+}
 
-```
-Nautilus ──D-Bus──> dbus.rs  (org.gnome.NautilusPreviewer2: ShowFile, Close, Visible, SelectionEvent)
-                       │
-                   window.rs  (finestra adw, nascosta invece di distrutta; annulla il job precedente)
-                       │
-                   render.rs  resolve(): plugin per priorità → integrati → scheda info
-                       │
-                  plugins.rs  carica i manifest, avvia il processo (gio::Subprocess),
-                              timeout, kill se l'utente cambia file, parse dell'output
+pub trait View {
+    fn widget(&self) -> gtk::Widget;                                 // the content
+    fn header_widgets(&self) -> Vec<gtk::Widget> { vec![] }          // extra header bar buttons
+    fn description(&self) -> Option<String> { None }                 // subtitle ("3:24 · 1920×1080")
+    fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> KeyResult { KeyResult::Ignored }
+    fn unload(&self) {}                                              // stop playback, workers, …
+}
 ```
 
-L'interfaccia D-Bus segue `src/nautilus-previewer.c` di Nautilus:
+1. Create `src/plugins/myformat.rs` with a type that implements `Plugin`.
+2. Add `mod myformat;` and the type to `all()` in `src/plugins/mod.rs`.
+
+Rules:
+
+- `load` runs on the GTK thread. Put heavy work (decoding, reading an archive) in
+  `gio::spawn_blocking` and build the widgets when it returns.
+- An error from `load` means "try the next previewer", exactly like a failing script; the
+  message ends up in the info card if nobody succeeds.
+- `Host` is what the view may ask of the window: the parent for dialogs (`host.window()`),
+  toasts (`host.toast()`, `host.notify()`), the focus (`host.has_focus_in()`,
+  `host.release_focus()`).
+- `key_pressed` sees every key **before** the window shortcuts:
+  - `Handled`: the view used it, nobody else sees it;
+  - `PassThrough`: GTK delivers it to the focused widget, the window shortcuts are skipped
+    (this is how the archive search field can receive `f` without going fullscreen);
+  - `Ignored`: the window shortcuts apply (arrows = next file, Enter = open, …).
+- `unload` is called when the view leaves the window: another file, or the window is hidden.
+  A video must stop there.
+- Do not grab the focus when the view is created: the arrows belong to Nautilus until the user
+  clicks the content.
+
+## Bundled previewers
+
+| Name | Kind | Formats | How |
+|---|---|---|---|
+| `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
+| `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
+| `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` |
+| `pdf` | script | PDF | first page with `pdftocairo` |
+
+## Architecture
+
+```
+Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile, Close, Visible, SelectionEvent
+                       │
+                   window.rs      adw window, hidden instead of destroyed; cancels the previous job;
+                       │          one View at a time, unload() when it changes; keys go to the view first
+                     view.rs      View trait, KeyResult, Host
+                       │
+                   render.rs      resolve(): previewers by priority → built-ins → info card
+                       │
+                 registry.rs      previewers = plugins + scripts; matching, overrides, config.toml
+                  │        │
+       plugins/mod.rs    scripts.rs     script discovery, process (gio::Subprocess), timeout,
+       ├ video.rs                       kill when the user moves on, output parsing
+       └ archive/  (mod.rs UI, libarchive.rs FFI)
+                     zoom.rs      zoomable image view (images from scripts and the built-in renderer)
+```
+
+The D-Bus interface follows Nautilus' `src/nautilus-previewer.c`:
 `ShowFile(s uri, s window_handle, b close_if_already_visible, s activation_token)`.
-Le versioni molto vecchie di Nautilus usano `ShowFile(ssb)` e non sono supportate.
+Very old Nautilus versions use `ShowFile(ssb)` and are not supported.
 
-## Limiti attuali e prossimi passi
+## Limits and next steps
 
-- La finestra non è "figlia" della finestra di Nautilus (`window_handle` è ignorato).
-- Nessuna sandbox per i plugin: girano con i tuoi permessi. Prossimo passo: `bwrap`, come i thumbnailer di GNOME.
-- Nessuna cache dei risultati (chiave consigliata: percorso + mtime).
-- Nuovi tipi di output: `markdown` renderizzato (WebKit), `table` (CSV, SQLite), `model3d` (glTF/GLB con un visualizzatore 3D), `multi` (più pagine, es. tutti i piatti di un 3MF).
-- Segnali `NavigateTo` (Invio su una cartella), `Rename`, `Trash`: definiti da Nautilus, non ancora inviati.
-- Il servizio resta attivo dopo il primo uso; si può aggiungere un'uscita dopo N minuti di inattività.
+- PDF: first page only, as an image rendered at 2048 px (zoom stays sharp up to about 2×).
+  A Rust plugin with poppler-rs would render every page as vectors at any zoom.
+- Scripts are not sandboxed: they run with your permissions. Next step: `bwrap`, like GNOME
+  thumbnailers.
+- No result cache (suggested key: path + mtime).
+- New kinds of preview: rendered Markdown (WebKit), tables (CSV, SQLite), 3D models (glTF/GLB),
+  multiple pages (every plate of a 3MF).
+- Audio: a plugin for `audio/*` with cover art and tags.
+- Archives: passwords; preview the selected entry inside sbircia (with the same previewers)
+  instead of opening it in another app.
+- Nautilus signals `NavigateTo` (Enter on a folder), `Rename`, `Trash`: defined, not sent yet.
+- The service stays alive after the first use; it could exit after N minutes of inactivity.
