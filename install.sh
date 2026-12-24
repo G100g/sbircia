@@ -40,6 +40,8 @@ cargo build --release
 install -Dm755 target/release/sbircia "$BIN"
 
 mkdir -p "$PLUGINS"
+# Bundled plugins that became native: an old copy with the same name would override them.
+if [ -f "$PLUGINS/archive/list.sh" ]; then rm -rf "$PLUGINS/archive"; fi
 cp -r plugins/. "$PLUGINS/"
 chmod +x "$PLUGINS"/*/*.sh
 

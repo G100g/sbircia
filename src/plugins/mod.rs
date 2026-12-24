@@ -15,6 +15,7 @@
 //! An external plugin with the same `name` as a native one replaces it. A `plugin.toml` with
 //! only `name = "video"` and `disabled = true` turns a plugin off (native or system-wide).
 
+mod archive;
 mod external;
 mod video;
 
@@ -87,7 +88,7 @@ pub trait NativePlugin {
 }
 
 fn natives() -> Vec<Box<dyn NativePlugin>> {
-    vec![Box::new(video::VideoPlugin)]
+    vec![Box::new(video::VideoPlugin), Box::new(archive::ArchivePlugin)]
 }
 
 pub enum Backend {
