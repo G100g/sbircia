@@ -16,6 +16,7 @@
 //! only `name = "video"` and `disabled = true` turns a plugin off (native or system-wide).
 
 mod external;
+mod video;
 
 use crate::meta::FileMeta;
 use crate::view::{Host, View};
@@ -86,7 +87,7 @@ pub trait NativePlugin {
 }
 
 fn natives() -> Vec<Box<dyn NativePlugin>> {
-    Vec::new()
+    vec![Box::new(video::VideoPlugin)]
 }
 
 pub enum Backend {
