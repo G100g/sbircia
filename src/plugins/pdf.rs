@@ -866,8 +866,8 @@ impl PdfView {
             .build();
         let popover = gtk::Popover::builder().child(&popover_scroll).build();
         let info_button = gtk::MenuButton::builder()
-            .icon_name("document-properties-symbolic")
-            .tooltip_text("Proprietà del documento")
+            .icon_name("dialog-information-symbolic")
+            .tooltip_text("Informazioni sul documento")
             .popover(&popover)
             .visible(false)
             .build();

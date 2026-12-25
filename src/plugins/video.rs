@@ -62,7 +62,7 @@ impl Plugin for VideoPlugin {
 }
 
 /// Resolve when the stream is ready to play, fail on error or timeout.
-async fn wait_prepared(stream: &gtk::MediaFile) -> anyhow::Result<()> {
+pub(super) async fn wait_prepared(stream: &gtk::MediaFile) -> anyhow::Result<()> {
     let (tx, rx) = async_channel::bounded::<()>(1);
     let tx2 = tx.clone();
     let h1 = stream.connect_prepared_notify(move |_| {

@@ -11,7 +11,7 @@ Every format is handled by a **previewer**. There are two kinds, chosen with the
 | What it is | Rust code compiled into sbircia | an external executable (shell, Python, …) with a `script.toml` |
 | What it shows | an interactive view: video player, archive browser, … | one image or some text |
 | How to add one | write it in `src/plugins/`, rebuild | drop a folder in `~/.local/share/sbircia/scripts/` |
-| Examples | `video`, `pdf`, `model3d`, `archive` | `3mf` |
+| Examples | `video`, `audio`, `pdf`, `model3d`, `archive` | `3mf` |
 
 Plugins are compiled in, not loaded at runtime: Rust has no stable ABI, so a `.so` plugin would
 have to be built with the exact same compiler and gtk-rs versions as sbircia. Scripts cover the
@@ -27,7 +27,7 @@ sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive \
 
 - `gnome-desktop-4`: system thumbnails for formats without a previewer (installed with Nautilus)
 - `libarchive`: `archive` plugin (already installed: pacman depends on it)
-- `gst-*`: codecs for the `video` plugin (add `gst-plugins-ugly` for a few more formats)
+- `gst-*`: codecs for the `video` and `audio` plugins (add `gst-plugins-ugly` for a few more formats)
 - `poppler-glib`: `pdf` plugin
 - `unzip`: `3mf` script (now only a fallback for the `model3d` plugin)
 - OpenGL (through GTK, nothing to install): `model3d` plugin
@@ -89,6 +89,25 @@ Starts playing right away; the controls appear when you move the mouse.
 Plain arrows still navigate Nautilus. Playback stops when you move to another file or close
 the preview. The window subtitle shows duration and resolution.
 
+### Audio (`audio` plugin)
+
+MP3, FLAC, Ogg Vorbis, Opus, AAC / ALAC, WAV, AIFF, Monkey's Audio, WavPack, DSD… whatever
+GStreamer plays.
+
+- Cover art, title, artist, album, year, and the format line (codec, sample rate, bit depth,
+  channels, bitrate). The **info** button (ⓘ in the header bar) lists every tag (track, disc, genre, composer,
+  BPM, key, label, ISRC, ReplayGain, encoder, comment) and the tag formats in the file.
+- A waveform of the whole track, filled in while the file is decoded in a worker thread; click
+  or drag on it to seek. It is normalized to the track's peak, so quiet recordings stay readable.
+- Loudness (EBU R128), in the info popover only: integrated LUFS, loudness range, true peak. The
+  true peak is highlighted above −1 dBTP (it will likely clip after lossy encoding).
+- Playback starts at once, with the same keys as the video plugin: k / p play-pause, m mute,
+  j / l −10 / +10 s, Shift+← / Shift+→ −5 / +5 s, Home back to the start.
+
+Tags come from `lofty`; decoding for the waveform and the loudness uses GStreamer (the same
+backend that plays the file) and `ebur128`. A 40-second FLAC is analysed in well under a second
+(release build).
+
 ### Archives (`archive` plugin)
 
 zip, 7z, rar, tar.\*, iso, deb, cpio, jar, apk: a tree of the content with size and date,
@@ -123,7 +142,7 @@ screen's pixel density.
 | Shift+↓ / Shift+↑ | scroll a little (the mouse wheel and touchpad scroll as usual) |
 
 - The header bar shows the current page (with the document's own page label, if it has one)
-  and a **properties** button: title, author, creator app, dates, paper size (name, mm and pt),
+  and an **info** button: title, author, creator app, dates, paper size (name, mm and pt),
   PDF version and PDF/A or PDF/X conformance, web optimization, security restrictions,
   JavaScript, attachments, digital signatures, and the fonts with whether they are embedded.
   Fonts that are not embedded are listed first and highlighted: they print differently elsewhere.
@@ -144,7 +163,7 @@ STL, OBJ, PLY, glTF/GLB, 3MF: the model, shaded, that you can turn around, and i
 | reset the view | double click, `r` or Home |
 | switch the up axis (Y / Z) | `u` |
 
-- The subtitle shows the size and the triangle count; the **properties** button adds volume,
+- The subtitle shows the size and the triangle count; the **info** button adds volume,
   surface area, vertices, objects, and whether the mesh is **closed**: open edges (holes) and
   non-manifold edges are counted and highlighted, because such a mesh does not print well.
 - Units: 3MF and glTF say what they use; STL, OBJ and PLY do not, and millimetres are assumed.
@@ -300,6 +319,7 @@ Rules:
 | Name | Kind | Formats | How |
 |---|---|---|---|
 | `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
+| `audio` | plugin | `audio/*` | cover, tags, waveform, EBU R128 loudness (lofty, GStreamer, ebur128) |
 | `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
@@ -321,6 +341,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
                   │        │
        plugins/mod.rs    scripts.rs     script discovery, process (gio::Subprocess), timeout,
        ├ video.rs                       kill when the user moves on, output parsing
+       ├ audio/  (mod.rs view and tags, analysis.rs decoding, waveform.rs widget)
        ├ pdf.rs
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
