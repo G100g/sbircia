@@ -500,7 +500,7 @@ fn properties_button(rows: &[(&'static str, String, bool)]) -> (gtk::MenuButton,
         .build();
     let popover = gtk::Popover::builder().child(&scroll).build();
     let button = gtk::MenuButton::builder()
-        .icon_name("dialog-information-symbolic")
+        .icon_name("help-about-symbolic")
         .tooltip_text("Informazioni sul brano")
         .popover(&popover)
         .build();

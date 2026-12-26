@@ -195,6 +195,7 @@ fn toml(text: &str) -> Result<Doc, SyntaxError> {
 
 // ───────────────────────────── YAML ─────────────────────────────
 
+#[allow(clippy::while_let_on_iterator)] // see the main loop
 fn yaml(text: &str) -> Result<Doc, SyntaxError> {
     use saphyr_parser::{Event, Parser, ScalarStyle};
 
@@ -213,7 +214,6 @@ fn yaml(text: &str) -> Result<Doc, SyntaxError> {
     };
 
     // Not a `for`: `flow_text` takes the parser for the events of a complex key.
-    #[allow(clippy::while_let_on_iterator)]
     while let Some(event) = parser.next() {
         let (event, _) = event.map_err(err)?;
         let expecting_key = matches!(frames.last(), Some((true, true)));
@@ -288,7 +288,7 @@ fn flow_text(parser: &mut saphyr_parser::Parser<'_, saphyr_parser::StrInput<'_>>
     let mut out = String::from(if mapping { "{" } else { "[" });
     let mut depth = 1;
     let mut first = true;
-    while let Some(event) = parser.next() {
+    for event in parser.by_ref() {
         let (event, _) = event?;
         match event {
             Event::Scalar(v, ..) => {

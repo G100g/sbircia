@@ -178,6 +178,38 @@ STL, OBJ, PLY, glTF/GLB, 3MF: the model, shaded, that you can turn around, and i
 - Without OpenGL the plugin shows the numbers instead of the model. If the plugin fails, the
   `3mf` script (the plate thumbnail saved by the slicer) is tried.
 
+### E-books (`epub` plugin)
+
+EPUB 2 and 3: the cover, title, authors, series, publisher, year and language, subjects as tags,
+the description, the table of contents and the beginning of the text (as plain text: sbircia
+has no web engine). The **info** button adds identifier (ISBN), contributors with their role,
+dates, rights, EPUB version and the number of chapters. PgUp / PgDown scroll.
+
+- Covers are found the EPUB 3 way (`cover-image`), the EPUB 2 way (`<meta name="cover">`), or
+  as the image of a cover page; the table of contents comes from the navigation document or
+  the NCX; series from `belongs-to-collection` or Calibre's metadata.
+- Short pages at the start (cover, title page) are skipped for the excerpt. A book with DRM
+  shows its metadata and says so; its text is not shown.
+- Two passes over the zip with libarchive (no extra dependency): small files first, then the
+  cover, the navigation document and the first chapters.
+
+### Comics (`comics` plugin)
+
+CBZ, CBR, CB7, CBT: one page at a time, with the series and issue number in the subtitle and
+the ComicInfo.xml metadata (writer, artists, publisher, date, summary…) in the **info** button.
+
+| Action | How |
+|---|---|
+| next / previous page | PgDown / PgUp, the buttons, a click on the right / left third of the page |
+| first / last page | Home / End |
+| jump to a page | the slider |
+
+- Pages are image files in natural order (`p2` before `p10`), whatever their order in the
+  archive. Manga marked right-to-left in ComicInfo.xml read from right to left.
+- A worker thread reads the pages: a few at a time around the one asked for, so a solid RAR or
+  7z is not decompressed from the start for every page; at most 96 MB of raw pages and three
+  decoded pages are kept.
+
 ### Structured data (`structured` plugin)
 
 JSON, YAML, TOML and XML as a tree you can fold, with every value in a coloured tag by type
@@ -347,6 +379,8 @@ Rules:
 | `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
 | `audio` | plugin | `audio/*` | cover, tags, waveform, EBU R128 loudness (lofty, GStreamer, ebur128) |
 | `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
+| `epub` | plugin | EPUB 2 and 3 | cover, metadata, table of contents, first page of text |
+| `comics` | plugin | CBZ, CBR, CB7, CBT | page by page, ComicInfo.xml metadata, worker thread |
 | `structured` | plugin | JSON, YAML, TOML, XML | collapsible tree, search, copy value / path, text view |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
@@ -371,6 +405,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        ├ audio/  (mod.rs view and tags, analysis.rs decoding, waveform.rs widget)
        ├ pdf.rs
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
+       ├ books/  (mod.rs shared XML/HTML helpers, epub.rs, comics.rs)
        ├ structured/  (mod.rs tree view, doc.rs arena, parse.rs JSON/YAML/TOML/XML)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)

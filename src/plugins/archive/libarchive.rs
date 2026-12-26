@@ -231,6 +231,46 @@ pub fn read_files(
     Ok(files)
 }
 
+/// Files read from an archive, by normalized path.
+pub type Files = std::collections::HashMap<String, Vec<u8>>;
+
+/// List the entries (at most `limit`) and read, in the same pass, the regular files that
+/// `want` picks. `want` sees the normalized paths in archive order, so it can stop asking
+/// (the first image of a comic). Fails if the data read goes over `max_total` bytes.
+pub fn scan(
+    archive: &Path,
+    mut want: impl FnMut(&str) -> bool,
+    limit: usize,
+    max_total: u64,
+) -> anyhow::Result<(Vec<Entry>, Files)> {
+    let mut reader = Reader::open(archive)?;
+    let mut entries = Vec::new();
+    let mut files = std::collections::HashMap::new();
+    let mut total = 0u64;
+    while let Some(mut entry) = reader.next()? {
+        if entries.len() >= limit {
+            break;
+        }
+        let Some(path) = normalize(&entry.path) else {
+            reader.skip();
+            continue;
+        };
+        entry.path = path;
+        if entry.kind == Kind::File && !entry.encrypted && want(&entry.path) {
+            let mut data = Vec::with_capacity(entry.size.unwrap_or(0).min(64 << 20) as usize);
+            total += reader.copy_data(&mut data).with_context(|| entry.path.clone())?;
+            if total > max_total {
+                bail!("the archive content is larger than {} MB", max_total >> 20);
+            }
+            files.insert(entry.path.clone(), data);
+        } else {
+            reader.skip();
+        }
+        entries.push(entry);
+    }
+    Ok((entries, files))
+}
+
 /// Extract `target` (a file or a whole folder; "" = everything) so that `target` itself
 /// becomes `dest`. Returns the number of entries written.
 /// Symlinks and special files are skipped: we only need regular files and folders.

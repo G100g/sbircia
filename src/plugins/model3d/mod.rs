@@ -514,7 +514,7 @@ fn properties_button(m: &Model) -> gtk::MenuButton {
         .build();
     let popover = gtk::Popover::builder().child(&scroll).build();
     gtk::MenuButton::builder()
-        .icon_name("dialog-information-symbolic")
+        .icon_name("help-about-symbolic")
         .tooltip_text("Informazioni sul modello")
         .popover(&popover)
         .build()
