@@ -249,6 +249,27 @@ tags, attributes `@name` rows, an element with only text becomes a plain value.
 - YAML: anchors and aliases (an alias shows the anchored value), several documents in a file,
   YAML 1.2 types. Parsers: `serde_json`, `toml`, `saphyr-parser`, `quick-xml`.
 
+### Markdown (`markdown` plugin)
+
+Markdown (GitHub flavour) rendered natively, without a web engine: headings, emphasis, links,
+lists and task lists, quotes and GitHub alerts (`> [!NOTE]`), tables, footnotes, definition
+lists, front matter. Code blocks are highlighted (GtkSourceView) and have a copy button; local
+images are shown, remote ones are not fetched (a preview does not go online) and show their alt
+text. The subtitle has the word count and the reading time.
+
+| Action | How |
+|---|---|
+| jump to a heading | the list button in the header bar |
+| follow a link | click (`#anchors` jump to the heading, other links open in their application) |
+| text of the file | the third button in the header bar |
+
+- The text is a `gtk::TextView` with tags, centred in a column of reading width; code blocks,
+  tables, images and rules are widgets anchored in it. Past 150 of them blocks become styled
+  text (a highlighted code view costs memory). A README renders in a few milliseconds; a
+  2.5 MB file in about 0.6 s and 150 MB. Above 8 MB the built-in text viewer is used.
+- HTML inside Markdown: `<img>` (with its `width`) and `<br>` are understood, other tags are
+  dropped and their text kept. Parser: `pulldown-cmark`.
+
 ### Tables (`tables` plugin)
 
 CSV and TSV, spreadsheets (xlsx, xlsm, xlsb, xls, ods) and SQLite databases in a table with
@@ -426,6 +447,7 @@ Rules:
 | `mobi` | plugin | MOBI, AZW, AZW3 | cover, metadata, table of contents, first page of text |
 | `comics` | plugin | CBZ, CBR, CB7, CBT | page by page, ComicInfo.xml metadata, worker thread |
 | `structured` | plugin | JSON, YAML, TOML, XML | collapsible tree, search, copy value / path, text view |
+| `markdown` | plugin | Markdown | native rendering, highlighted code, table of contents, text view |
 | `tables` | plugin | CSV, TSV, xlsx, xls, ods, SQLite | table with cell copy, sheet tabs, database tables and schema |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
@@ -452,6 +474,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
        ├ books/  (mod.rs shared XML/HTML helpers, epub.rs, mobi.rs, comics.rs)
        ├ structured/  (mod.rs tree view, doc.rs arena, parse.rs JSON/YAML/TOML/XML)
+       ├ markdown/  (mod.rs view, links and table of contents, render.rs Markdown to text tags)
        ├ tables/  (mod.rs views, grid.rs table widget, table.rs cells, delimited.rs, sheets.rs, sqlite.rs)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)

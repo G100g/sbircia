@@ -236,7 +236,7 @@ fn collapse_spaces(s: &str) -> String {
 
 /// HTML (a chapter, a description with markup) to plain text: paragraphs separated by a
 /// blank line. A tolerant scanner, not a parser: books are often not well-formed.
-fn html_to_text(html: &str, max_chars: usize) -> String {
+pub(crate) fn html_to_text(html: &str, max_chars: usize) -> String {
     const BLOCKS: &[&str] = &["p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "tr", "section", "hr", "dd", "dt", "pre"];
     const HIDDEN: &[&str] = &["head", "script", "style", "title", "svg"];
 
