@@ -12,6 +12,7 @@
 use super::super::{LocalBoxFuture, Plugin};
 use super::epub::{build_excerpt, Book, BookView, MAX_TOC};
 use super::html_to_text;
+use crate::plugins::cp1252;
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
 use crate::view::{Host, View};
@@ -499,15 +500,6 @@ impl Huff {
             }
         }
     }
-}
-
-const CP1252: [char; 32] = [
-    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž', '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}', 'ž',
-    'Ÿ',
-];
-
-fn cp1252(b: &[u8]) -> String {
-    b.iter().map(|&c| if (0x80..0xA0).contains(&c) { CP1252[(c - 0x80) as usize] } else { c as char }).collect()
 }
 
 // ───────────────────────────── table of contents ─────────────────────────────

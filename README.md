@@ -249,6 +249,36 @@ tags, attributes `@name` rows, an element with only text becomes a plain value.
 - YAML: anchors and aliases (an alias shows the anchored value), several documents in a file,
   YAML 1.2 types. Parsers: `serde_json`, `toml`, `saphyr-parser`, `quick-xml`.
 
+### Tables (`tables` plugin)
+
+CSV and TSV, spreadsheets (xlsx, xlsm, xlsb, xls, ods) and SQLite databases in a table with
+row numbers and column titles; numbers are right-aligned. The bar at the bottom says how many
+rows and columns there are.
+
+| Action | How |
+|---|---|
+| select a cell | click; arrows, Tab, Page Up / Down, Home / End move it; Escape clears it |
+| copy the cell | double click, Ctrl+C, or right click → *Copia valore* |
+| copy the row (tab separated) | Ctrl+Shift+C, or right click → *Copia riga* |
+| text of a CSV / schema of a database | the second button in the header bar |
+
+- CSV: the encoding (UTF-8, UTF-16 with BOM, else Windows-1252), the delimiter (`,` `;` tab
+  `|`, chosen by how evenly it splits the first lines) and the header row (distinct titles over
+  numbers, or shorter than the values) are guessed; the bar shows what was found. Up to 2
+  million rows; a million rows of five columns open in about 0.2 s.
+- Spreadsheets: one tab per sheet at the bottom (hidden sheets in italics), each read when it
+  is first shown; when the tabs do not fit, arrows at their sides (or the mouse wheel) scroll
+  them; values only, as the file stores them (formula results, dates as
+  `2024-03-01`, errors dimmed). An xlsx sheet is streamed (calamine), so a huge one stops at
+  the row limit without being loaded whole. Without a header row the columns are lettered
+  like in the spreadsheet, and rows keep their numbers in the sheet.
+- SQLite: tables and views on the side, with the row counts of the tables (counted in the
+  background), the first 100,000 rows of the selected one, NULL and BLOB dimmed. The database
+  is opened read-only with `immutable=1`: a preview never writes a WAL file, a journal or a
+  lock. Uses the system `libsqlite3`.
+- The table is one string with the cell offsets (4 bytes a cell beside the text) and rows
+  exist only on screen, so a million rows scroll like ten.
+
 ## Commands
 
 ```sh
@@ -396,6 +426,7 @@ Rules:
 | `mobi` | plugin | MOBI, AZW, AZW3 | cover, metadata, table of contents, first page of text |
 | `comics` | plugin | CBZ, CBR, CB7, CBT | page by page, ComicInfo.xml metadata, worker thread |
 | `structured` | plugin | JSON, YAML, TOML, XML | collapsible tree, search, copy value / path, text view |
+| `tables` | plugin | CSV, TSV, xlsx, xls, ods, SQLite | table with cell copy, sheet tabs, database tables and schema |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
 | `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` (fallback for `model3d`) |
@@ -421,6 +452,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
        ├ books/  (mod.rs shared XML/HTML helpers, epub.rs, mobi.rs, comics.rs)
        ├ structured/  (mod.rs tree view, doc.rs arena, parse.rs JSON/YAML/TOML/XML)
+       ├ tables/  (mod.rs views, grid.rs table widget, table.rs cells, delimited.rs, sheets.rs, sqlite.rs)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)
 ```
