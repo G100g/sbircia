@@ -178,6 +178,32 @@ STL, OBJ, PLY, glTF/GLB, 3MF: the model, shaded, that you can turn around, and i
 - Without OpenGL the plugin shows the numbers instead of the model. If the plugin fails, the
   `3mf` script (the plate thumbnail saved by the slicer) is tried.
 
+### Structured data (`structured` plugin)
+
+JSON, YAML, TOML and XML as a tree you can fold, with every value in a coloured tag by type
+(strings, numbers, booleans, null, dates; objects and arrays with their size). XML elements are
+tags, attributes `@name` rows, an element with only text becomes a plain value.
+
+| Action | How |
+|---|---|
+| expand / collapse | click the arrow, Enter, → / ← |
+| search keys and values | Ctrl+F or `/` (results show their path) |
+| copy the value / the path | right click, Ctrl+C / Ctrl+Shift+C |
+| text of the file | the second button in the header bar |
+
+- Paths are `a.b[3].c` (JSON, YAML, TOML) or `/catalog/book[2]/@id` (XML). Copying an object
+  or an array gives it as pretty JSON.
+- A file that does not parse opens in the text view at the line of the error, with the message
+  above it.
+- A minified JSON (one long line) is shown pretty-printed in the text view.
+- Built for big files: the file is parsed once in a worker thread into a flat arena (24 bytes a
+  value, repeated keys stored once); rows exist only on screen, and containers with more than
+  1000 children are split into groups (`[0 … 999]`). A 48 MB JSON with 3.4 million values
+  opens in about 0.35 s (release build) and takes about 115 MB; search takes about 50 ms.
+  Above 64 MB the built-in text viewer is used.
+- YAML: anchors and aliases (an alias shows the anchored value), several documents in a file,
+  YAML 1.2 types. Parsers: `serde_json`, `toml`, `saphyr-parser`, `quick-xml`.
+
 ## Commands
 
 ```sh
@@ -321,6 +347,7 @@ Rules:
 | `video` | plugin | `video/*` | `gtk::Video` + `gtk::MediaFile` (GTK's GStreamer backend, graphics offload) |
 | `audio` | plugin | `audio/*` | cover, tags, waveform, EBU R128 loudness (lofty, GStreamer, ebur128) |
 | `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
+| `structured` | plugin | JSON, YAML, TOML, XML | collapsible tree, search, copy value / path, text view |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
 | `model3d` | plugin | STL, OBJ, PLY, glTF/GLB, 3MF | `gtk::GLArea` + `glow`, size, volume, closed-mesh check |
 | `3mf` | script | 3MF from Bambu Studio, OrcaSlicer, PrusaSlicer | extracts `Metadata/plate_1.png` (fallback for `model3d`) |
@@ -344,6 +371,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        ├ audio/  (mod.rs view and tags, analysis.rs decoding, waveform.rs widget)
        ├ pdf.rs
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
+       ├ structured/  (mod.rs tree view, doc.rs arena, parse.rs JSON/YAML/TOML/XML)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)
 ```

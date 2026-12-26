@@ -12,7 +12,7 @@ use sourceview5::prelude::*;
 use std::io::Read;
 
 /// Max bytes read by the built-in text viewer.
-const TEXT_LIMIT: u64 = 512 * 1024;
+pub const TEXT_LIMIT: u64 = 512 * 1024;
 
 /// What a script (or a built-in renderer) produces: the static things the core knows how
 /// to display. Plugins build their own `View` instead.
@@ -142,7 +142,7 @@ fn thumbnail_widget(texture: &gdk::Texture, meta: &FileMeta) -> gtk::Widget {
     column.upcast()
 }
 
-fn read_text(path: &std::path::Path) -> std::io::Result<String> {
+pub fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     let mut buf = Vec::new();
     std::fs::File::open(path)?.take(TEXT_LIMIT).read_to_end(&mut buf)?;
     Ok(String::from_utf8_lossy(&buf).into_owned())
@@ -157,6 +157,11 @@ pub fn view_for_preview(preview: Preview, meta: &FileMeta) -> Box<dyn View> {
 }
 
 fn text_widget(content: &str, lang: Option<&str>, meta: &FileMeta) -> gtk::Widget {
+    text_view(content, lang, meta).0
+}
+
+/// The read-only source view of the built-in text viewer: (scrolled window, view).
+pub fn text_view(content: &str, lang: Option<&str>, meta: &FileMeta) -> (gtk::Widget, sourceview5::View) {
     let buffer = sourceview5::Buffer::new(None);
     buffer.set_text(content);
 
@@ -181,7 +186,7 @@ fn text_widget(content: &str, lang: Option<&str>, meta: &FileMeta) -> gtk::Widge
     view.set_left_margin(8);
 
     let scroller = gtk::ScrolledWindow::builder().child(&view).vexpand(true).hexpand(true).build();
-    scroller.upcast()
+    (scroller.upcast(), view)
 }
 
 fn info_widget(meta: &FileMeta, errors: &[String]) -> gtk::Widget {

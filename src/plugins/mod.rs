@@ -7,6 +7,7 @@ mod archive;
 mod audio;
 mod model3d;
 mod pdf;
+mod structured;
 mod video;
 
 use crate::meta::FileMeta;
@@ -29,5 +30,5 @@ pub trait Plugin {
 
 /// Every plugin compiled into sbircia.
 pub fn all() -> Vec<Box<dyn Plugin>> {
-    vec![Box::new(video::VideoPlugin), Box::new(audio::AudioPlugin), Box::new(pdf::PdfPlugin), Box::new(model3d::Model3dPlugin), Box::new(archive::ArchivePlugin)]
+    vec![Box::new(video::VideoPlugin), Box::new(audio::AudioPlugin), Box::new(pdf::PdfPlugin), Box::new(model3d::Model3dPlugin), Box::new(structured::StructuredPlugin), Box::new(archive::ArchivePlugin)]
 }
