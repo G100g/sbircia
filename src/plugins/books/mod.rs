@@ -1,13 +1,16 @@
-//! Plugins: e-books (`epub`) and comics (`comics`: CBZ, CBR, CB7, CBT).
+//! Plugins: e-books (`epub`, `mobi`) and comics (`comics`: CBZ, CBR, CB7, CBT).
 //!
-//! Both are archives read with the `archive` plugin's libarchive wrapper; this module holds
-//! what they share: natural sorting, a small XML tree, HTML to plain text, the info popover.
+//! EPUB and comics are archives read with the `archive` plugin's libarchive wrapper; MOBI is a
+//! Palm database read directly. This module holds what they share: natural sorting, a small
+//! XML tree, HTML to plain text, the info popover.
 
 mod comics;
 mod epub;
+mod mobi;
 
 pub use comics::ComicsPlugin;
 pub use epub::EpubPlugin;
+pub use mobi::MobiPlugin;
 
 use adw::prelude::*;
 use std::cmp::Ordering;

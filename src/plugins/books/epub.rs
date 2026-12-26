@@ -22,7 +22,7 @@ const EXCERPT_CHARS: usize = 6000;
 /// Spine documents read for the excerpt.
 const EXCERPT_DOCS: usize = 8;
 /// Table of contents entries shown.
-const MAX_TOC: usize = 400;
+pub(super) const MAX_TOC: usize = 400;
 const MAX_ENTRIES: usize = 50_000;
 
 pub struct EpubPlugin;
@@ -36,34 +36,36 @@ impl Plugin for EpubPlugin {
         Box::pin(async move {
             let path = meta.path.clone();
             let book = gio::spawn_blocking(move || read_book(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
-            Ok(Box::new(EpubView::new(meta, host, book)) as Box<dyn View>)
+            Ok(Box::new(BookView::new(meta, host, book)) as Box<dyn View>)
         })
     }
 }
 
 // ───────────────────────────── model ─────────────────────────────
 
+/// What the e-book plugins know about a book; shown by [`BookView`].
 #[derive(Debug, Default)]
-struct Book {
-    title: Option<String>,
-    authors: Vec<String>,
-    contributors: Vec<String>,
-    publisher: Option<String>,
-    language: Option<String>,
-    date: Option<String>,
-    modified: Option<String>,
-    description: Option<String>,
-    subjects: Vec<String>,
-    identifier: Option<String>,
-    rights: Option<String>,
-    series: Option<String>,
-    series_index: Option<String>,
-    version: String,
-    chapters: usize,
-    toc: Vec<(usize, String)>,
-    excerpt: String,
-    drm: bool,
-    cover: Option<gdk::Texture>,
+pub(super) struct Book {
+    pub(super) title: Option<String>,
+    pub(super) authors: Vec<String>,
+    pub(super) contributors: Vec<String>,
+    pub(super) publisher: Option<String>,
+    pub(super) language: Option<String>,
+    pub(super) date: Option<String>,
+    pub(super) modified: Option<String>,
+    pub(super) description: Option<String>,
+    pub(super) subjects: Vec<String>,
+    pub(super) identifier: Option<String>,
+    pub(super) rights: Option<String>,
+    pub(super) series: Option<String>,
+    pub(super) series_index: Option<String>,
+    /// Shown in the subtitle and the popover: "EPUB 3.0", "MOBI", "KF8".
+    pub(super) format: String,
+    pub(super) chapters: usize,
+    pub(super) toc: Vec<(usize, String)>,
+    pub(super) excerpt: String,
+    pub(super) drm: bool,
+    pub(super) cover: Option<gdk::Texture>,
 }
 
 struct Item {
@@ -136,7 +138,7 @@ fn read_book(path: &Path) -> anyhow::Result<Book> {
     let opf = text_of(&opf_path).and_then(|t| parse_xml(&t)).ok_or_else(|| anyhow::anyhow!("OPF illeggibile: {opf_path}"))?;
     let base = dir_of(&opf_path).to_string();
 
-    let mut book = Book { version: opf.attr("version").unwrap_or("2.0").to_string(), ..Default::default() };
+    let mut book = Book { format: format!("EPUB {}", opf.attr("version").unwrap_or("2.0")), ..Default::default() };
     let empty = Element::default();
     let metadata = opf.child("metadata").unwrap_or(&empty);
     read_metadata(metadata, &mut book);
@@ -241,11 +243,17 @@ fn read_book(path: &Path) -> anyhow::Result<Book> {
         }
     }
 
-    // The first text: skip the short pages at the start (cover, title, copyright).
+    let excerpt = build_excerpt(excerpt_docs.into_iter().filter_map(|doc| more.get(doc)).map(|d| String::from_utf8_lossy(d).into_owned()));
+    book.excerpt = excerpt;
+    Ok(book)
+}
+
+/// The first text of a book from its documents (HTML) in reading order: the short pages at the
+/// start (cover, title, copyright) are skipped.
+pub(super) fn build_excerpt(docs: impl Iterator<Item = String>) -> String {
     let mut excerpt = String::new();
-    for doc in excerpt_docs {
-        let Some(data) = more.get(doc) else { continue };
-        let text = html_to_text(&String::from_utf8_lossy(data), EXCERPT_CHARS);
+    for html in docs {
+        let text = html_to_text(&html, EXCERPT_CHARS);
         if text.chars().count() < 400 && excerpt.is_empty() {
             continue;
         }
@@ -260,8 +268,7 @@ fn read_book(path: &Path) -> anyhow::Result<Book> {
     if excerpt.chars().count() > EXCERPT_CHARS {
         excerpt = excerpt.chars().take(EXCERPT_CHARS).collect::<String>() + "…";
     }
-    book.excerpt = excerpt;
-    Ok(book)
+    excerpt
 }
 
 fn read_metadata(m: &Element, book: &mut Book) {
@@ -400,15 +407,16 @@ fn first_image_src(html: &str) -> Option<String> {
 
 // ───────────────────────────── view ─────────────────────────────
 
-struct EpubView {
+/// The page shared by the e-book plugins.
+pub(super) struct BookView {
     root: gtk::Widget,
     info_button: gtk::MenuButton,
     description: String,
     scroller: gtk::ScrolledWindow,
 }
 
-impl EpubView {
-    fn new(meta: FileMeta, _host: Host, book: Book) -> Self {
+impl BookView {
+    pub(super) fn new(meta: FileMeta, _host: Host, book: Book) -> Self {
         install_css();
 
         // Cover.
@@ -530,14 +538,16 @@ impl EpubView {
         if let Some(l) = &book.language {
             rows.push(("Lingua", language_name(l)));
         }
-        rows.push(("Formato", format!("EPUB {}", book.version)));
-        rows.push(("Capitoli", book.chapters.to_string()));
+        rows.push(("Formato", book.format.clone()));
+        if book.chapters > 0 {
+            rows.push(("Capitoli", book.chapters.to_string()));
+        }
         if book.drm {
             rows.push(("Protezione", "DRM".into()));
         }
         let info_button = info_button(&rows, "Informazioni sul libro");
 
-        let description = [book.authors.first().cloned(), Some(format!("EPUB {}", book.version)), (book.chapters > 0).then(|| plural(book.chapters, "capitolo", "capitoli"))]
+        let description = [book.authors.first().cloned(), Some(book.format.clone()), (book.chapters > 0).then(|| plural(book.chapters, "capitolo", "capitoli"))]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -558,7 +568,7 @@ fn section_title(text: &str) -> gtk::Label {
     l
 }
 
-impl View for EpubView {
+impl View for BookView {
     fn widget(&self) -> gtk::Widget {
         self.root.clone()
     }

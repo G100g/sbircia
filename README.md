@@ -193,6 +193,19 @@ dates, rights, EPUB version and the number of chapters. PgUp / PgDown scroll.
 - Two passes over the zip with libarchive (no extra dependency): small files first, then the
   cover, the navigation document and the first chapters.
 
+### Kindle books (`mobi` plugin)
+
+MOBI, AZW and AZW3 (KF8), shown on the same page as an EPUB: cover, title, authors, publisher,
+year, language, subjects, description, table of contents and the beginning of the text. The
+**info** button adds ISBN, contributors, date, rights and the format (MOBI 6, KF8, or both in
+one file).
+
+- The file is a Palm database read directly, no dependency: only the headers, the cover
+  record, the table of contents (the NCX index, or the contents page named by the MOBI 6
+  guide) and the first 192 KB of text are read, a few milliseconds even for a long book.
+- Text compressed with PalmDOC or HUFF/CDIC. DRM encrypts only the text: metadata, cover and
+  table of contents are still shown. KFX and Topaz, Amazon's other formats, are not supported.
+
 ### Comics (`comics` plugin)
 
 CBZ, CBR, CB7, CBT: one page at a time, with the series and issue number in the subtitle and
@@ -380,6 +393,7 @@ Rules:
 | `audio` | plugin | `audio/*` | cover, tags, waveform, EBU R128 loudness (lofty, GStreamer, ebur128) |
 | `pdf` | plugin | PDF | every page, properties and fonts (poppler-rs, worker thread) |
 | `epub` | plugin | EPUB 2 and 3 | cover, metadata, table of contents, first page of text |
+| `mobi` | plugin | MOBI, AZW, AZW3 | cover, metadata, table of contents, first page of text |
 | `comics` | plugin | CBZ, CBR, CB7, CBT | page by page, ComicInfo.xml metadata, worker thread |
 | `structured` | plugin | JSON, YAML, TOML, XML | collapsible tree, search, copy value / path, text view |
 | `archive` | plugin | zip, 7z, rar, tar.\*, iso, deb, cpio | tree browser, open and extract (libarchive through a small FFI) |
@@ -405,7 +419,7 @@ Nautilus ──D-Bus──> dbus.rs       org.gnome.NautilusPreviewer2: ShowFile
        ├ audio/  (mod.rs view and tags, analysis.rs decoding, waveform.rs widget)
        ├ pdf.rs
        ├ model3d/  (mod.rs view and camera, load.rs parsers and statistics, gl.rs renderer)
-       ├ books/  (mod.rs shared XML/HTML helpers, epub.rs, comics.rs)
+       ├ books/  (mod.rs shared XML/HTML helpers, epub.rs, mobi.rs, comics.rs)
        ├ structured/  (mod.rs tree view, doc.rs arena, parse.rs JSON/YAML/TOML/XML)
        └ archive/  (mod.rs UI, libarchive.rs FFI)
                      zoom.rs      zoomable image view (images from scripts and the built-in renderer)
