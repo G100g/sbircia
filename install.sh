@@ -7,7 +7,6 @@ set -eu
 BIN="$HOME/.local/bin/sbircia"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/sbircia"
 SCRIPTS="$DATA/scripts"
-OLD_PLUGINS="$DATA/plugins"   # before scripts were called scripts
 SERVICE="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
 
 reload_bus() {
@@ -30,7 +29,7 @@ stop_previewer() {
 
 if [ "${1:-}" = "uninstall" ]; then
     rm -f "$BIN" "$SERVICE"
-    rm -rf "$SCRIPTS" "$OLD_PLUGINS"
+    rm -rf "$SCRIPTS"
     stop_previewer
     echo "sbircia removed."
     exit 0
@@ -44,15 +43,6 @@ install -Dm755 target/release/sbircia "$BIN"
 mkdir -p "$SCRIPTS"
 cp -r scripts/. "$SCRIPTS/"
 chmod +x "$SCRIPTS"/*/*.sh
-# Scripts replaced by a plugin with the same name: an installed copy would hide the plugin.
-rm -rf "$SCRIPTS/pdf"
-
-# Old layout: remove the copies this script installed there, keep anything else.
-if [ -d "$OLD_PLUGINS" ]; then
-    rm -rf "$OLD_PLUGINS/3mf" "$OLD_PLUGINS/pdf" "$OLD_PLUGINS/archive"
-    rmdir "$OLD_PLUGINS" 2>/dev/null \
-    || echo "Note: $OLD_PLUGINS is no longer read. Move your scripts to $SCRIPTS and rename plugin.toml to script.toml."
-fi
 
 # The user D-Bus directory has priority over /usr/share: Sushi stays installed but unused.
 mkdir -p "$(dirname "$SERVICE")"

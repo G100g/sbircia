@@ -1,0 +1,29 @@
+/* sbircia: small adjustments to the default mdBook theme. */
+:root {
+    --content-max-width: 820px;
+}
+
+.light, .rust {
+    --links: #1c71d8;      /* GNOME blue */
+    --sidebar-active: #1c71d8;
+}
+
+.content img {
+    display: block;
+    max-width: 100%;
+    margin: 1.2em auto;
+    border-radius: 12px;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+}
+
+.content table {
+    margin-left: 0;
+}
+
+kbd {
+    font-size: 0.85em;
+    padding: 0.1em 0.45em;
+    border: 1px solid var(--quote-border, #ccc);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+}

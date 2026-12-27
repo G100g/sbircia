@@ -1,0 +1,17 @@
+[book]
+title = "sbircia"
+description = "A quick look at any file in GNOME Nautilus: press the space bar."
+authors = ["Giorgio Aquino"]
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://github.com/G100g/sbircia"
+edit-url-template = "https://github.com/G100g/sbircia/edit/main/docs/{path}"
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/sbircia.css"]
+no-section-label = true
+
+[output.html.search]
+limit-results = 20
