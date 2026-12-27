@@ -47,7 +47,7 @@ impl Plugin for MobiPlugin {
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
             let path = meta.path.clone();
-            let book = gio::spawn_blocking(move || read_book(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+            let book = gio::spawn_blocking(move || read_book(&path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
             Ok(Box::new(BookView::new(meta, host, book)) as Box<dyn View>)
         })
     }
@@ -68,10 +68,10 @@ impl Pdb {
         let mut head = [0u8; 78];
         file.read_exact_at(&mut head, 0).context("file troppo corto")?;
         if head.starts_with(b"TPZ") {
-            bail!("formato Topaz non supportato");
+            bail!("the Topaz format is not supported");
         }
         if &head[60..68] != b"BOOKMOBI" {
-            bail!("non è un libro MOBI");
+            bail!("not a MOBI book");
         }
         let n = be16(&head, 76) as usize;
         let mut table = vec![0u8; n * 8];
@@ -79,7 +79,7 @@ impl Pdb {
         let mut offsets: Vec<u64> = table.as_chunks::<8>().0.iter().map(|c| be32(c, 0) as u64).collect();
         offsets.push(len);
         if n == 0 || offsets.windows(2).any(|w| w[0] > w[1]) {
-            bail!("tabella dei record non valida");
+            bail!("invalid record table");
         }
         Ok((Self { file, offsets }, head))
     }
@@ -419,7 +419,7 @@ struct Huff {
 impl Huff {
     fn new(huff: &[u8]) -> anyhow::Result<Self> {
         if !huff.starts_with(b"HUFF\0\0\0\x18") || huff.len() < 24 {
-            bail!("tabella HUFF non valida");
+            bail!("invalid HUFF table");
         }
         let (off1, off2) = (be32(huff, 8) as usize, be32(huff, 12) as usize);
         if huff.len() < off1 + 1024 || huff.len() < off2 + 256 {
@@ -430,7 +430,7 @@ impl Huff {
             let v = be32(huff, off1 + 4 * i);
             let len = v & 0x1F;
             if len == 0 {
-                bail!("tabella HUFF non valida");
+                bail!("invalid HUFF table");
             }
             dict1.push((len, v & 0x80 != 0, (((v >> 8) as u64 + 1) << (32 - len)) - 1));
         }
@@ -445,7 +445,7 @@ impl Huff {
 
     fn add_cdic(&mut self, cdic: &[u8]) -> anyhow::Result<()> {
         if !cdic.starts_with(b"CDIC\0\0\0\x10") {
-            bail!("dizionario CDIC non valido");
+            bail!("invalid CDIC dictionary");
         }
         let (total, bits) = (be32(cdic, 8) as usize, be32(cdic, 12).min(31));
         let n = (1usize << bits).min(total.saturating_sub(self.phrases.len()));
@@ -522,11 +522,11 @@ fn varint(d: &[u8], at: &mut usize) -> Option<usize> {
 fn read_ncx(pdb: &Pdb, at: usize, h: &Header) -> anyhow::Result<Vec<(usize, String)>> {
     let head = pdb.record(at)?;
     if !head.starts_with(b"INDX") {
-        bail!("indice non valido");
+        bail!("invalid index");
     }
     let (len, count, cncx_count) = (be32(&head, 4) as usize, be32(&head, 24) as usize, be32(&head, 52) as usize);
     if head.get(len..len + 4) != Some(b"TAGX") || count > 1000 || cncx_count > 100 {
-        bail!("indice non valido");
+        bail!("invalid index");
     }
     let (first_entry, control_bytes) = (be32(&head, len + 4) as usize, be32(&head, len + 8) as usize);
     // (tag, values per entry, mask, end of control byte)

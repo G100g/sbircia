@@ -1,6 +1,8 @@
 //! Spreadsheets (xlsx, xlsm, xlsb, xls, ods) through calamine: values only, one sheet at a
 //! time. An xlsx sheet is streamed, so a huge one stops at `MAX_ROWS` without loading it all.
 
+use crate::i18n::gettext;
+use std::sync::OnceLock;
 use super::delimited::{MAX_COLUMNS, MAX_ROWS};
 use super::table::Table;
 use calamine::{Data, DataRef, ExcelDateTime, Reader, SheetType, SheetVisible, Sheets};
@@ -21,7 +23,7 @@ pub fn list(path: &Path) -> anyhow::Result<Vec<SheetInfo>> {
         .map(|s| SheetInfo { name: s.name.clone(), hidden: !matches!(s.visible, SheetVisible::Visible) })
         .collect();
     if sheets.is_empty() {
-        anyhow::bail!("nessun foglio di dati");
+        anyhow::bail!("no data sheets");
     }
     Ok(sheets)
 }
@@ -103,7 +105,7 @@ fn push_data(t: &mut Table, d: &Data) {
         Data::String(s) | Data::DateTimeIso(s) | Data::DurationIso(s) => t.push(s),
         Data::Int(i) => t.push(&i.to_string()),
         Data::Float(f) => t.push(&float(*f)),
-        Data::Bool(b) => t.push(if *b { "VERO" } else { "FALSO" }),
+        Data::Bool(b) => t.push(boolean(*b)),
         Data::DateTime(dt) => t.push(&date(dt)),
         Data::Error(e) => t.push_special(&e.to_string()),
     }
@@ -116,10 +118,18 @@ fn push_ref(t: &mut Table, d: &DataRef) {
         DataRef::String(s) | DataRef::DateTimeIso(s) | DataRef::DurationIso(s) => t.push(s),
         DataRef::Int(i) => t.push(&i.to_string()),
         DataRef::Float(f) => t.push(&float(*f)),
-        DataRef::Bool(b) => t.push(if *b { "VERO" } else { "FALSO" }),
+        DataRef::Bool(b) => t.push(boolean(*b)),
         DataRef::DateTime(dt) => t.push(&date(dt)),
         DataRef::Error(e) => t.push_special(&e.to_string()),
     }
+}
+
+/// TRUE or FALSE as the spreadsheet apps of the user's language write them.
+fn boolean(b: bool) -> &'static str {
+    static WORDS: OnceLock<(String, String)> = OnceLock::new();
+    // Translators: the boolean values in a spreadsheet cell, as spreadsheet apps write them.
+    let (t, f) = WORDS.get_or_init(|| (gettext("TRUE"), gettext("FALSE")));
+    if b { t } else { f }
 }
 
 /// Whole numbers without ".0"; others with at most 15 significant digits, like a spreadsheet

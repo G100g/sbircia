@@ -11,7 +11,8 @@ CAD drawings (DXF), building models (IFC), MIDI and DAW projects, folders.
 
 ## Improvements
 
-- **Translations**: the interface is in Italian only.
+- **Translations**: English and Italian for now; hosting the translations on a platform
+  (Weblate, or GNOME's Damned Lies) once sbircia is packaged. See [Translating](translating.md).
 - **PDF**: zoom, text selection and search, a thumbnails sidebar, links.
 - **Images**: histogram, colour profile, EXIF, print size.
 - **Archives**: password-protected archives; previewing a file inside an archive in sbircia

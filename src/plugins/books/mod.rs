@@ -352,7 +352,7 @@ fn add_row(grid: &gtk::Grid, label: &str, value: &str) {
 }
 
 /// The ⓘ button of the header bar, with one row per (label, value).
-fn info_button(rows: &[(&str, String)], tooltip: &str) -> gtk::MenuButton {
+fn info_button(rows: &[(String, String)], tooltip: &str) -> gtk::MenuButton {
     let grid = gtk::Grid::builder().row_spacing(4).column_spacing(12).margin_top(6).margin_bottom(6).margin_start(6).margin_end(6).build();
     for (label, value) in rows {
         add_row(&grid, label, value);
@@ -366,35 +366,6 @@ fn info_button(rows: &[(&str, String)], tooltip: &str) -> gtk::MenuButton {
         .build();
     let popover = gtk::Popover::builder().child(&scroll).build();
     gtk::MenuButton::builder().icon_name("help-about-symbolic").tooltip_text(tooltip).popover(&popover).build()
-}
-
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
-
-/// Italian name of a language code ("it", "en-US"); the code itself if unknown.
-fn language_name(code: &str) -> String {
-    let base = code.split(['-', '_']).next().unwrap_or(code).to_ascii_lowercase();
-    let name = match base.as_str() {
-        "it" | "ita" => "italiano",
-        "en" | "eng" => "inglese",
-        "fr" | "fre" | "fra" => "francese",
-        "de" | "ger" | "deu" => "tedesco",
-        "es" | "spa" => "spagnolo",
-        "pt" | "por" => "portoghese",
-        "nl" | "dut" | "nld" => "olandese",
-        "ru" | "rus" => "russo",
-        "ja" | "jpn" => "giapponese",
-        "zh" | "chi" | "zho" => "cinese",
-        "ko" | "kor" => "coreano",
-        "pl" | "pol" => "polacco",
-        "sv" | "swe" => "svedese",
-        "la" | "lat" => "latino",
-        "el" | "gre" | "ell" => "greco",
-        "ar" | "ara" => "arabo",
-        _ => return code.to_string(),
-    };
-    name.to_string()
 }
 
 #[cfg(test)]

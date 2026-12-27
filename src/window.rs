@@ -4,6 +4,7 @@ use crate::meta::FileMeta;
 use crate::registry::Registry;
 use crate::render;
 use crate::view::{Host, KeyResult, View, WidgetView};
+use crate::i18n::{gettext, gettext_f};
 use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gdk, gio, glib};
@@ -45,13 +46,13 @@ impl PreviewWindow {
     pub fn new(app: &adw::Application, registry: Rc<Registry>) -> Self {
         let title = adw::WindowTitle::new("", "");
         let open_button = adw::SplitButton::builder()
-            .label("Apri")
+            .label(gettext("Open"))
             .action_name("preview.open")
-            .tooltip_text("Apri con l'applicazione predefinita (Invio)")
-            .dropdown_tooltip("Altre applicazioni")
+            .tooltip_text(gettext("Open with the default app (Enter)"))
+            .dropdown_tooltip(gettext("Other apps"))
             .menu_model(&{
                 let menu = gio::Menu::new();
-                menu.append(Some("Apri con un'altra applicazione…"), Some("preview.open-with"));
+                menu.append(Some(&gettext("Open with another app…")), Some("preview.open-with"));
                 menu
             })
             .build();
@@ -323,10 +324,10 @@ impl PreviewWindow {
             .unwrap_or_else(|| file.uri().to_string());
         self.0.file.replace(Some(file.clone()));
         self.0.app.replace(None);
-        self.0.open_button.set_label("Apri");
+        self.0.open_button.set_label(&gettext("Open"));
         self.0.title.set_title(&name);
         self.0.title.set_subtitle("");
-        self.set_status("Caricamento…", &name);
+        self.set_status(&gettext("Loading…"), &name);
 
         if let Some(token) = activation_token.filter(|t| !t.is_empty()) {
             self.0.window.set_startup_id(&token);
@@ -339,13 +340,14 @@ impl PreviewWindow {
             let meta = match FileMeta::query(&file).await {
                 Ok(m) => m,
                 Err(e) => {
-                    this.set_status("Impossibile leggere il file", &format!("{e:#}"));
+                    this.set_status(&gettext("Cannot read the file"), &format!("{e:#}"));
                     return;
                 }
             };
             let app = gio::AppInfo::default_for_type(&meta.content_type, false);
             if let Some(app) = &app {
-                this.0.open_button.set_label(&format!("Apri con {}", app.display_name()));
+                // Translators: the button that opens the file; {app} is an app name, such as "Text Editor".
+                this.0.open_button.set_label(&gettext_f("Open with {app}", &[("app", &app.display_name())]));
             }
             this.0.app.replace(app);
             let resolved = render::resolve(&this.0.registry, &meta, &this.0.host).await;

@@ -1,0 +1,22 @@
+# Source files with translatable strings, relative to the repository root.
+# po/update.sh warns about files that call gettext and are missing here.
+src/main.rs
+src/render.rs
+src/window.rs
+src/zoom.rs
+src/plugins/audio/mod.rs
+src/plugins/video.rs
+src/plugins/pdf.rs
+src/plugins/books/comics.rs
+src/plugins/books/epub.rs
+src/plugins/markdown/mod.rs
+src/plugins/markdown/render.rs
+src/plugins/tables/delimited.rs
+src/plugins/tables/grid.rs
+src/plugins/tables/mod.rs
+src/plugins/tables/sheets.rs
+src/plugins/structured/mod.rs
+src/plugins/structured/parse.rs
+src/plugins/archive/mod.rs
+src/plugins/model3d/load.rs
+src/plugins/model3d/mod.rs

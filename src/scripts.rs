@@ -61,15 +61,6 @@ pub fn discover() -> Vec<(Manifest, Script)> {
     dirs.push(glib::user_data_dir().join("sbircia/scripts"));
     dirs.extend(glib::system_data_dirs().into_iter().map(|d| d.join("sbircia/scripts")));
 
-    let old = glib::user_data_dir().join("sbircia/plugins");
-    if old.is_dir() {
-        eprintln!(
-            "sbircia: {} is no longer read: move your scripts to {} and rename plugin.toml to script.toml",
-            old.display(),
-            glib::user_data_dir().join("sbircia/scripts").display()
-        );
-    }
-
     let mut found = Vec::new();
     for dir in dirs {
         // Absolute: the script runs with its own folder as working directory.

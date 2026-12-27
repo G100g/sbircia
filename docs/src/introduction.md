@@ -44,4 +44,5 @@ prints an image or some text. Drop it in a folder and sbircia uses it. See
 [Writing a script](scripts.md).
 
 > **Note.** sbircia is young. It is developed and tested on Arch-based systems (CachyOS) with
-> GNOME 51. Its interface is in Italian for now: translations are planned.
+> GNOME 51. Its interface is in English and Italian; other languages can be added with a
+> `.po` file (see [Translating](translating.md)).

@@ -1,0 +1,1197 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the sbircia package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: sbircia 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/G100g/sbircia/issues\n"
+"POT-Creation-Date: 2026-12-27 09:42+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/main.rs:35
+msgid ""
+"Usage: sbircia [FILE]\n"
+"       sbircia --list   the plugins and scripts found\n"
+"\n"
+"Without arguments it runs as the D-Bus service for Nautilus."
+msgstr ""
+
+#: src/plugins/archive/mod.rs:235
+msgid "Search the archive (Ctrl+F)"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:264 src/plugins/structured/mod.rs:302
+msgid "No results"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:271
+msgid "Empty archive"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:278
+#, rust-format
+msgid "The archive is very large: only the first {n} items are shown"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:287
+msgid "Extract All…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:289
+msgid "Extract the whole archive to a folder"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:373
+msgid "Name"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:381
+msgid "Size"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:383 src/plugins/structured/mod.rs:683
+#: src/plugins/structured/mod.rs:721
+#, rust-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/archive/mod.rs:393 src/plugins/books/epub.rs:543
+#: src/plugins/pdf.rs:275
+msgid "Modified"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:419
+msgid "Encrypted"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:526
+#, rust-format
+msgid "Cannot extract: {error}"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:534
+#, rust-format
+msgid "Cannot open: {error}"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:545
+msgid "Extract To…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:545
+msgid "Extract the Archive To…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:546
+msgid "Extract Here"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:554
+msgid "Choose a local folder"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:564
+#, rust-format
+msgid "Extracting {name}…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:574
+#, rust-format
+msgid "Extracted: {name}"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:575
+msgid "Show"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:585
+#, rust-format
+msgid "Extraction failed: {error}"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:678
+#, rust-format
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/archive/mod.rs:680
+#, rust-format
+msgid "{n} folder"
+msgid_plural "{n} folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: the total size of the files once extracted.
+#: src/plugins/archive/mod.rs:683
+#, rust-format
+msgid "{size} uncompressed"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:779
+msgid "Actions"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:803
+msgid "Extract Folder…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:806 src/window.rs:49 src/window.rs:327
+msgid "Open"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:807
+msgid "Open With…"
+msgstr ""
+
+#: src/plugins/archive/mod.rs:809
+msgid "Extract…"
+msgstr ""
+
+#. Translators: a date and time in a PDF's details, in strftime format (see `man date`).
+#: src/plugins/archive/mod.rs:827 src/plugins/pdf.rs:412
+msgid "%e %b %Y, %H:%M"
+msgstr ""
+
+#. Translators: the folder an archive without extension is extracted to.
+#: src/plugins/archive/mod.rs:843
+#, rust-format
+msgid "{name} (extracted)"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:105
+msgid "mono"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:106
+msgid "stereo"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:107
+#, rust-format
+msgid "{n} channel"
+msgid_plural "{n} channels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/audio/mod.rs:130 src/plugins/books/comics.rs:124
+#: src/plugins/books/epub.rs:530 src/plugins/model3d/load.rs:591
+#: src/plugins/pdf.rs:267
+msgid "Title"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:131
+msgid "Artist"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:132
+msgid "Album artist"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:133
+msgid "Album"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:134 src/plugins/books/comics.rs:155
+msgid "Date"
+msgstr ""
+
+#. Translators: track number, as in "3 of 12".
+#: src/plugins/audio/mod.rs:137 src/plugins/audio/mod.rs:143
+#: src/plugins/pdf.rs:788
+#, rust-format
+msgid "{n} of {total}"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:141
+msgid "Track"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:146
+msgid "Disc"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:147 src/plugins/books/comics.rs:139
+msgid "Genre"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:148
+msgid "Composer"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:149
+msgid "BPM"
+msgstr ""
+
+#. Translators: the musical key of a song.
+#: src/plugins/audio/mod.rs:151
+msgid "Key"
+msgstr ""
+
+#. Translators: the record label.
+#: src/plugins/audio/mod.rs:153
+msgid "Label"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:154
+msgid "ISRC"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:155
+msgid "ReplayGain track"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:156
+msgid "ReplayGain album"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:157
+msgid "Encoded with"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:158
+msgid "Comment"
+msgstr ""
+
+#. Translators: the kinds of metadata in the file (ID3v2, Vorbis comments…).
+#: src/plugins/audio/mod.rs:172
+msgid "Tags"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:219
+msgid "silence"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:221
+msgid "Loudness"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:221
+#, rust-format
+msgid "{value} LUFS integrated"
+msgstr ""
+
+#. Translators: loudness range, in LU.
+#: src/plugins/audio/mod.rs:223
+msgid "Range"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:224
+msgid "True peak"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:313
+msgid "Play / pause (k)"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:340 src/plugins/books/comics.rs:314
+#: src/plugins/books/epub.rs:552 src/plugins/model3d/mod.rs:438
+msgid "Format"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:343
+msgid "Audio"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:346
+msgid "Duration"
+msgstr ""
+
+#: src/plugins/audio/mod.rs:510
+msgid "About this song"
+msgstr ""
+
+#: src/plugins/books/comics.rs:120
+msgid "Series"
+msgstr ""
+
+#. Translators: the issue number of a comic.
+#: src/plugins/books/comics.rs:122
+msgid "Number"
+msgstr ""
+
+#: src/plugins/books/comics.rs:123 src/plugins/model3d/mod.rs:447
+#: src/plugins/model3d/mod.rs:449
+msgid "Volume"
+msgstr ""
+
+#. Translators: comic credits: who wrote the story.
+#: src/plugins/books/comics.rs:126
+msgid "Writer"
+msgstr ""
+
+#. Translators: comic credits: who drew the pages in pencil.
+#: src/plugins/books/comics.rs:128
+msgid "Penciller"
+msgstr ""
+
+#. Translators: comic credits: who inked the pages.
+#: src/plugins/books/comics.rs:130
+msgid "Inker"
+msgstr ""
+
+#: src/plugins/books/comics.rs:131
+msgid "Colorist"
+msgstr ""
+
+#: src/plugins/books/comics.rs:132
+msgid "Letterer"
+msgstr ""
+
+#. Translators: comic credits: who drew the cover.
+#: src/plugins/books/comics.rs:134
+msgid "Cover"
+msgstr ""
+
+#: src/plugins/books/comics.rs:135
+msgid "Editor"
+msgstr ""
+
+#: src/plugins/books/comics.rs:136 src/plugins/books/epub.rs:539
+msgid "Publisher"
+msgstr ""
+
+#. Translators: a publisher's line of comics.
+#: src/plugins/books/comics.rs:138
+msgid "Imprint"
+msgstr ""
+
+#: src/plugins/books/comics.rs:140 src/plugins/books/epub.rs:550
+msgid "Language"
+msgstr ""
+
+#: src/plugins/books/comics.rs:158
+msgid "Summary"
+msgstr ""
+
+#. Translators: the direction in which a manga is read.
+#: src/plugins/books/comics.rs:163
+msgid "Reading"
+msgstr ""
+
+#: src/plugins/books/comics.rs:163
+msgid "right to left"
+msgstr ""
+
+#: src/plugins/books/comics.rs:235
+msgid "page not found in the archive"
+msgstr ""
+
+#: src/plugins/books/comics.rs:279
+msgid "Previous page (Page Up)"
+msgstr ""
+
+#: src/plugins/books/comics.rs:280
+msgid "Next page (Page Down)"
+msgstr ""
+
+#: src/plugins/books/comics.rs:313 src/plugins/pdf.rs:276
+msgid "Pages"
+msgstr ""
+
+#: src/plugins/books/comics.rs:315
+msgid "About this comic"
+msgstr ""
+
+#: src/plugins/books/comics.rs:317 src/plugins/pdf.rs:1027
+#, rust-format
+msgid "{n} page"
+msgid_plural "{n} pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/books/comics.rs:472
+#, rust-format
+msgid "Cannot show page {n}: {error}"
+msgstr ""
+
+#: src/plugins/books/epub.rs:342
+msgid "editor"
+msgstr ""
+
+#: src/plugins/books/epub.rs:343
+msgid "translator"
+msgstr ""
+
+#: src/plugins/books/epub.rs:344
+msgid "illustrator"
+msgstr ""
+
+#. Translators: the author of the introduction of a book.
+#: src/plugins/books/epub.rs:346
+msgid "introduction"
+msgstr ""
+
+#. Translators: the author of the afterword of a book.
+#: src/plugins/books/epub.rs:348
+msgid "afterword"
+msgstr ""
+
+#. Translators: the narrator of an audiobook.
+#: src/plugins/books/epub.rs:350
+msgid "narrator"
+msgstr ""
+
+#: src/plugins/books/epub.rs:351
+msgid "producer"
+msgstr ""
+
+#: src/plugins/books/epub.rs:486
+msgid "Protected by DRM: the text cannot be read"
+msgstr ""
+
+#: src/plugins/books/epub.rs:513
+#, rust-format
+msgid "Contents · {n} entry"
+msgid_plural "Contents · {n} entries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/books/epub.rs:520
+msgid "Beginning of the book"
+msgstr ""
+
+#: src/plugins/books/epub.rs:533
+msgid "Authors"
+msgstr ""
+
+#: src/plugins/books/epub.rs:536
+msgid "Contributors"
+msgstr ""
+
+#: src/plugins/books/epub.rs:540
+msgid "Published"
+msgstr ""
+
+#: src/plugins/books/epub.rs:541
+msgid "Identifier"
+msgstr ""
+
+#: src/plugins/books/epub.rs:542
+msgid "Rights"
+msgstr ""
+
+#: src/plugins/books/epub.rs:554
+msgid "Chapters"
+msgstr ""
+
+#: src/plugins/books/epub.rs:557
+msgid "Protection"
+msgstr ""
+
+#: src/plugins/books/epub.rs:559
+msgid "About this book"
+msgstr ""
+
+#: src/plugins/books/epub.rs:561
+#, rust-format
+msgid "{n} chapter"
+msgid_plural "{n} chapters"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/markdown/mod.rs:116
+msgid "Preview"
+msgstr ""
+
+#: src/plugins/markdown/mod.rs:117 src/plugins/structured/mod.rs:321
+#: src/plugins/tables/mod.rs:343
+msgid "Text"
+msgstr ""
+
+#: src/plugins/markdown/mod.rs:123
+msgid "Contents"
+msgstr ""
+
+#: src/plugins/markdown/mod.rs:233
+msgid "Copy the code"
+msgstr ""
+
+#: src/plugins/markdown/mod.rs:241
+msgid "Code copied"
+msgstr ""
+
+#: src/plugins/markdown/mod.rs:499
+#, rust-format
+msgid "{n} word"
+msgid_plural "{n} words"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: reading time, in minutes.
+#: src/plugins/markdown/mod.rs:502
+#, rust-format
+msgid "{n} min read"
+msgstr ""
+
+#: src/plugins/markdown/render.rs:383
+msgid "Note"
+msgstr ""
+
+#: src/plugins/markdown/render.rs:384
+msgid "Tip"
+msgstr ""
+
+#: src/plugins/markdown/render.rs:385
+msgid "Important"
+msgstr ""
+
+#: src/plugins/markdown/render.rs:386
+msgid "Warning"
+msgstr ""
+
+#: src/plugins/markdown/render.rs:387
+msgid "Caution"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:169
+msgid "STL (binary)"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:195 src/plugins/model3d/load.rs:263
+msgid "Materials"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:261 src/plugins/model3d/load.rs:597
+#: src/plugins/pdf.rs:271
+msgid "Created with"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:266
+msgid "Animations"
+msgstr ""
+
+#. Translators: parts of a glTF model that are not made of triangles (points, lines).
+#: src/plugins/model3d/load.rs:270
+msgid "Not shown"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:270
+#, rust-format
+msgid "{n} primitive without triangles"
+msgid_plural "{n} primitives without triangles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/model3d/load.rs:272
+msgid "binary glTF (GLB)"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:520
+msgid "PLY (binary)"
+msgstr ""
+
+#. Translators: who designed the 3D model.
+#: src/plugins/model3d/load.rs:593
+msgid "Designer"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:594
+msgid "Description"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:595
+msgid "Copyright"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:596
+msgid "Licence"
+msgstr ""
+
+#: src/plugins/model3d/load.rs:598 src/plugins/pdf.rs:274
+msgid "Created"
+msgstr ""
+
+#. Translators: the objects placed on the build plate of a 3D printer.
+#: src/plugins/model3d/load.rs:605
+msgid "Items on the plate"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:345
+msgid "3D preview not available"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:346
+msgid "OpenGL does not work on this system."
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:354
+msgid ""
+"Drag to rotate · Shift+drag to move · scroll to zoom · double click to reset"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:420
+#, rust-format
+msgid "{n} triangle"
+msgid_plural "{n} triangles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/model3d/mod.rs:442
+msgid "the format does not say the unit: mm assumed"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:444
+msgid "Dimensions"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:449
+#, rust-format
+msgid "{volume} cm³ (unreliable: open mesh)"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:451
+msgid "Surface"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:452
+msgid "Triangles"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:453
+msgid "Vertices"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:455
+msgid "Objects"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:458
+msgid "not checked (too large)"
+msgstr ""
+
+#. Translators: a mesh without holes, which a 3D printer can print.
+#: src/plugins/model3d/mod.rs:461
+msgid "closed (printable)"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:465
+#, rust-format
+msgid "{n} free edge (holes)"
+msgid_plural "{n} free edges (holes)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/model3d/mod.rs:468
+#, rust-format
+msgid "{n} non-manifold edge"
+msgid_plural "{n} non-manifold edges"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: a mesh with holes; {problems} lists them.
+#: src/plugins/model3d/mod.rs:471
+#, rust-format
+msgid "open: {problems}"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:473
+msgid "Mesh"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:475
+msgid "Vertical axis"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:475
+#, rust-format
+msgid "{axis} (key u to change)"
+msgstr ""
+
+#: src/plugins/model3d/mod.rs:510
+msgid "About this model"
+msgstr ""
+
+#. Translators: the pages of the PDF have different sizes.
+#: src/plugins/pdf.rs:254
+msgid "mixed sizes"
+msgstr ""
+
+#: src/plugins/pdf.rs:268
+msgid "Author"
+msgstr ""
+
+#: src/plugins/pdf.rs:269
+msgid "Subject"
+msgstr ""
+
+#: src/plugins/pdf.rs:270
+msgid "Keywords"
+msgstr ""
+
+#. Translators: the program that wrote the PDF file.
+#: src/plugins/pdf.rs:273
+msgid "Producer"
+msgstr ""
+
+#. Translators: the paper size of the pages.
+#: src/plugins/pdf.rs:286
+msgid "Paper size"
+msgstr ""
+
+#: src/plugins/pdf.rs:292
+msgid "Version"
+msgstr ""
+
+#: src/plugins/pdf.rs:293
+msgid "Web"
+msgstr ""
+
+#: src/plugins/pdf.rs:293
+msgid "optimized (linearized)"
+msgstr ""
+
+#: src/plugins/pdf.rs:298
+msgid "printing"
+msgstr ""
+
+#: src/plugins/pdf.rs:301
+msgid "copying text"
+msgstr ""
+
+#: src/plugins/pdf.rs:304
+msgid "editing"
+msgstr ""
+
+#: src/plugins/pdf.rs:308
+msgid "opened with a password"
+msgstr ""
+
+#. Translators: {list} is a list of actions, such as "printing, editing".
+#: src/plugins/pdf.rs:312
+#, rust-format
+msgid "not allowed: {list}"
+msgstr ""
+
+#: src/plugins/pdf.rs:314
+msgid "Security"
+msgstr ""
+
+#: src/plugins/pdf.rs:315
+msgid "JavaScript"
+msgstr ""
+
+#: src/plugins/pdf.rs:315
+msgid "present"
+msgstr ""
+
+#: src/plugins/pdf.rs:317
+msgid "Attachments"
+msgstr ""
+
+#: src/plugins/pdf.rs:319
+msgid "Digital signatures"
+msgstr ""
+
+#: src/plugins/pdf.rs:332
+msgid "(no name)"
+msgstr ""
+
+#: src/plugins/pdf.rs:400
+#, rust-format
+msgid "{paper} portrait"
+msgstr ""
+
+#: src/plugins/pdf.rs:402
+#, rust-format
+msgid "{paper} landscape"
+msgstr ""
+
+#: src/plugins/pdf.rs:467
+#, rust-format
+msgid "Page {n}"
+msgstr ""
+
+#: src/plugins/pdf.rs:635
+msgid "No fonts (only images or paths)"
+msgstr ""
+
+#. Translators: a font missing from the PDF, and the one that replaces it.
+#: src/plugins/pdf.rs:651
+#, rust-format
+msgid "not embedded → {font}"
+msgstr ""
+
+#: src/plugins/pdf.rs:652
+msgid "not embedded"
+msgstr ""
+
+#. Translators: only the characters used are embedded.
+#: src/plugins/pdf.rs:656
+msgid "subset"
+msgstr ""
+
+#: src/plugins/pdf.rs:658
+msgid "embedded"
+msgstr ""
+
+#: src/plugins/pdf.rs:665
+msgid "Not embedded: another computer or a print shop will replace it"
+msgstr ""
+
+#: src/plugins/pdf.rs:673
+#, rust-format
+msgid "(only the first {n} pages)"
+msgstr ""
+
+#. Translators: the page label printed in the PDF, then the page number, as in "iv (4 of 120)".
+#: src/plugins/pdf.rs:787
+#, rust-format
+msgid "{label} ({n} of {total})"
+msgstr ""
+
+#: src/plugins/pdf.rs:865
+msgid "Reading the fonts…"
+msgstr ""
+
+#: src/plugins/pdf.rs:866
+msgid "Fonts"
+msgstr ""
+
+#: src/plugins/pdf.rs:882
+msgid "About this document"
+msgstr ""
+
+#: src/plugins/pdf.rs:896
+msgid "Password"
+msgstr ""
+
+#: src/plugins/pdf.rs:917
+msgid "Protected document"
+msgstr ""
+
+#: src/plugins/pdf.rs:918
+msgid "A password is needed to see it"
+msgstr ""
+
+#: src/plugins/pdf.rs:920
+msgid "Unlock"
+msgstr ""
+
+#: src/plugins/pdf.rs:973
+msgid "Wrong password"
+msgstr ""
+
+#: src/plugins/pdf.rs:1025
+msgid "password protected"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:287
+msgid "Search keys and values (Ctrl+F)"
+msgstr ""
+
+#. Translators: {format} is JSON, YAML, TOML or XML; {error} says what is wrong and where.
+#: src/plugins/structured/mod.rs:314
+#, rust-format
+msgid "Invalid {format} — {error}"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:320
+msgid "Tree"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:427
+#, rust-format
+msgid "first {n} results"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:429
+#, rust-format
+msgid "{n} result"
+msgid_plural "{n} results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/structured/mod.rs:470
+msgid "Copy path"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:470 src/plugins/tables/grid.rs:277
+msgid "Copy value"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:528
+msgid "Path copied"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:528 src/plugins/tables/grid.rs:247
+msgid "Value copied"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:576
+msgid "Loading the text…"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:594
+msgid "JSON on a single line: shown reformatted"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:596
+#, rust-format
+msgid "JSON on a single line: the first {size} shown reformatted"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:601 src/plugins/tables/mod.rs:625
+#, rust-format
+msgid "Showing the first {size} of the file"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:622 src/plugins/tables/mod.rs:635
+#: src/window.rs:343
+msgid "Cannot read the file"
+msgstr ""
+
+#. Translators: an object, an array or an XML element with nothing inside.
+#: src/plugins/structured/mod.rs:720 src/plugins/structured/mod.rs:721
+#: src/plugins/structured/mod.rs:722
+msgid "empty"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:720
+#, rust-format
+msgid "{n} key"
+msgid_plural "{n} keys"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/structured/mod.rs:722
+#, rust-format
+msgid "{n} node"
+msgid_plural "{n} nodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: a string with no characters.
+#: src/plugins/structured/mod.rs:724
+msgid "empty string"
+msgstr ""
+
+#: src/plugins/structured/mod.rs:808
+#, rust-format
+msgid "{n} value"
+msgid_plural "{n} values"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/structured/mod.rs:809
+#, rust-format
+msgid "Invalid {format}"
+msgstr ""
+
+#: src/plugins/structured/parse.rs:20
+#, rust-format
+msgid "line {line}, column {column}: {message}"
+msgstr ""
+
+#: src/plugins/structured/parse.rs:21
+#, rust-format
+msgid "line {line}: {message}"
+msgstr ""
+
+#: src/plugins/tables/delimited.rs:126
+msgid "tab"
+msgstr ""
+
+#: src/plugins/tables/delimited.rs:127
+msgid "space"
+msgstr ""
+
+#: src/plugins/tables/grid.rs:254
+msgid "Row copied"
+msgstr ""
+
+#: src/plugins/tables/grid.rs:278
+msgid "Copy row"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:103
+#, rust-format
+msgid "{n} row"
+msgid_plural "{n} rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/tables/mod.rs:107
+#, rust-format
+msgid "{n} column"
+msgid_plural "{n} columns"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: only part of the table was read, as in "first 100,000 rows × 3 columns".
+#: src/plugins/tables/mod.rs:116
+#, rust-format
+msgid "first {rows} × {columns}"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:118
+#, rust-format
+msgid "{rows} × {columns}"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:151
+msgid "Previous sheets"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:152
+msgid "Next sheets"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:343
+msgid "Table"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:345
+#, rust-format
+msgid "separator {separator}"
+msgstr ""
+
+#. Translators: the first row of the CSV file holds data, not column names.
+#: src/plugins/tables/mod.rs:348
+msgid "no header"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:364
+#, rust-format
+msgid "{n} sheet"
+msgid_plural "{n} sheets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/tables/mod.rs:379
+msgid "Hidden sheet"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:410
+#, rust-format
+msgid "{n} table"
+msgid_plural "{n} tables"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/tables/mod.rs:412
+#, rust-format
+msgid "{n} view"
+msgid_plural "{n} views"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/tables/mod.rs:415
+msgid "Data"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:415
+msgid "Schema"
+msgstr ""
+
+#. Translators: an SQL view.
+#: src/plugins/tables/mod.rs:428
+msgid "View"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:456
+msgid "Empty database"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:456
+msgid "No tables"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:493
+msgid "Reading…"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:508 src/plugins/tables/mod.rs:509
+msgid "Cannot read"
+msgstr ""
+
+#: src/plugins/tables/mod.rs:521
+#, rust-format
+msgid "first {rows} of {total} × {columns}"
+msgstr ""
+
+#: src/plugins/tables/sheets.rs:131
+msgid "FALSE"
+msgstr ""
+
+#. Translators: the boolean values in a spreadsheet cell, as spreadsheet apps write them.
+#: src/plugins/tables/sheets.rs:131
+msgid "TRUE"
+msgstr ""
+
+#: src/plugins/video.rs:138
+msgid "no sound"
+msgstr ""
+
+#: src/render.rs:102
+#, rust-format
+msgid "{n} byte"
+msgid_plural "{n} bytes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Translators: date and time a file was modified, in strftime format (see `man date`).
+#: src/render.rs:108
+msgid "%e %B %Y, %H:%M"
+msgstr ""
+
+#: src/render.rs:111
+#, rust-format
+msgid "modified on {date}"
+msgstr ""
+
+#: src/render.rs:132
+msgid "System thumbnail: no specific preview for this format"
+msgstr ""
+
+#: src/window.rs:51
+msgid "Open with the default app (Enter)"
+msgstr ""
+
+#: src/window.rs:52
+msgid "Other apps"
+msgstr ""
+
+#: src/window.rs:55
+msgid "Open with another app…"
+msgstr ""
+
+#: src/window.rs:330
+msgid "Loading…"
+msgstr ""
+
+#. Translators: the button that opens the file; {app} is an app name, such as "Text Editor".
+#: src/window.rs:350
+#, rust-format
+msgid "Open with {app}"
+msgstr ""
+
+#. Translators: zoom level when the image fits the window.
+#: src/zoom.rs:100 src/zoom.rs:122
+msgid "Fit"
+msgstr ""
+
+#: src/zoom.rs:168
+msgid "Fit to window / actual size (0, 1, double click)"
+msgstr ""
+
+#: src/zoom.rs:174
+msgid "Zoom out (−, Ctrl+wheel)"
+msgstr ""
+
+#: src/zoom.rs:176
+msgid "Zoom in (+, Ctrl+wheel)"
+msgstr ""

@@ -1,5 +1,6 @@
 //! From text to `Doc`: every parser streams into a `Builder`, no intermediate value tree.
 
+use crate::i18n::gettext_f;
 use super::doc::{Builder, Doc, Format, Kind, KeyKind};
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashMap;
@@ -16,8 +17,8 @@ pub struct SyntaxError {
 impl fmt::Display for SyntaxError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match (self.line, self.column) {
-            (Some(l), Some(c)) => write!(f, "riga {l}, colonna {c}: {}", self.message),
-            (Some(l), None) => write!(f, "riga {l}: {}", self.message),
+            (Some(l), Some(c)) => f.write_str(&gettext_f("line {line}, column {column}: {message}", &[("line", &l.to_string()), ("column", &c.to_string()), ("message", &self.message)])),
+            (Some(l), None) => f.write_str(&gettext_f("line {line}: {message}", &[("line", &l.to_string()), ("message", &self.message)])),
             _ => f.write_str(&self.message),
         }
     }
@@ -426,10 +427,10 @@ fn xml(text: &str) -> Result<Doc, SyntaxError> {
         }
     }
     if b.depth() > 1 {
-        return Err(SyntaxError::at_offset(text, text.len(), "elemento non chiuso alla fine del file".into()));
+        return Err(SyntaxError::at_offset(text, text.len(), "unclosed element at the end of the file".into()));
     }
     if elements == 0 {
-        return Err(SyntaxError { message: "nessun elemento XML".into(), line: None, column: None });
+        return Err(SyntaxError { message: "no XML element".into(), line: None, column: None });
     }
     Ok(b.finish(Format::Xml, 0))
 }

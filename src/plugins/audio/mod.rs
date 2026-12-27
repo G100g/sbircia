@@ -12,6 +12,7 @@
 mod analysis;
 mod waveform;
 
+use crate::i18n::{decimal, gettext, gettext_f, ngettext_f};
 use super::{LocalBoxFuture, Plugin};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
@@ -74,7 +75,7 @@ struct TagInfo {
     technical: Option<String>,
     duration: Option<Duration>,
     /// Everything else, for the properties popover.
-    rows: Vec<(&'static str, String)>,
+    rows: Vec<(String, String)>,
 }
 
 fn read_tags(path: &std::path::Path) -> TagInfo {
@@ -101,9 +102,9 @@ fn read_tags(path: &std::path::Path) -> TagInfo {
     }
     if let Some(ch) = props.channels() {
         tech.push(match ch {
-            1 => "mono".into(),
-            2 => "stereo".into(),
-            n => format!("{n} canali"),
+            1 => gettext("mono"),
+            2 => gettext("stereo"),
+            n => ngettext_f("{n} channel", "{n} channels", n.into(), &[("n", &n.to_string())]),
         });
     }
     if let Some(kbps) = props.audio_bitrate().filter(|&b| b > 0) {
@@ -120,38 +121,41 @@ fn read_tags(path: &std::path::Path) -> TagInfo {
         info.artist = clean(tag.artist());
         info.album = clean(tag.album());
         info.year = tag.date().map(|d| d.year.to_string());
-        let mut rows: Vec<(&'static str, String)> = Vec::new();
-        let mut add = |label: &'static str, value: Option<String>| {
+        let mut rows: Vec<(String, String)> = Vec::new();
+        let mut add = |label: String, value: Option<String>| {
             if let Some(v) = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
                 rows.push((label, v));
             }
         };
-        add("Titolo", info.title.clone());
-        add("Artista", info.artist.clone());
-        add("Artista album", tag.get_string(ItemKey::AlbumArtist).map(Into::into));
-        add("Album", info.album.clone());
-        add("Data", tag.date().map(|d| d.to_string()));
+        add(gettext("Title"), info.title.clone());
+        add(gettext("Artist"), info.artist.clone());
+        add(gettext("Album artist"), tag.get_string(ItemKey::AlbumArtist).map(Into::into));
+        add(gettext("Album"), info.album.clone());
+        add(gettext("Date"), tag.date().map(|d| d.to_string()));
         let track = match (tag.track(), tag.track_total()) {
-            (Some(t), Some(n)) => Some(format!("{t} di {n}")),
+            // Translators: track number, as in "3 of 12".
+            (Some(t), Some(n)) => Some(gettext_f("{n} of {total}", &[("n", &t.to_string()), ("total", &n.to_string())])),
             (Some(t), None) => Some(t.to_string()),
             _ => None,
         };
-        add("Traccia", track);
+        add(gettext("Track"), track);
         let disc = match (tag.disk(), tag.disk_total()) {
-            (Some(d), Some(n)) if n > 1 => Some(format!("{d} di {n}")),
+            (Some(d), Some(n)) if n > 1 => Some(gettext_f("{n} of {total}", &[("n", &d.to_string()), ("total", &n.to_string())])),
             _ => None,
         };
-        add("Disco", disc);
-        add("Genere", clean(tag.genre()));
-        add("Compositore", tag.get_string(ItemKey::Composer).map(Into::into));
-        add("BPM", tag.get_string(ItemKey::Bpm).or_else(|| tag.get_string(ItemKey::IntegerBpm)).map(Into::into));
-        add("Tonalità", tag.get_string(ItemKey::InitialKey).map(Into::into));
-        add("Etichetta", tag.get_string(ItemKey::Label).map(Into::into));
-        add("ISRC", tag.get_string(ItemKey::Isrc).map(Into::into));
-        add("ReplayGain traccia", tag.get_string(ItemKey::ReplayGainTrackGain).map(Into::into));
-        add("ReplayGain album", tag.get_string(ItemKey::ReplayGainAlbumGain).map(Into::into));
-        add("Codificato con", tag.get_string(ItemKey::EncoderSoftware).map(Into::into));
-        add("Commento", clean(tag.comment()));
+        add(gettext("Disc"), disc);
+        add(gettext("Genre"), clean(tag.genre()));
+        add(gettext("Composer"), tag.get_string(ItemKey::Composer).map(Into::into));
+        add(gettext("BPM"), tag.get_string(ItemKey::Bpm).or_else(|| tag.get_string(ItemKey::IntegerBpm)).map(Into::into));
+        // Translators: the musical key of a song.
+        add(gettext("Key"), tag.get_string(ItemKey::InitialKey).map(Into::into));
+        // Translators: the record label.
+        add(gettext("Label"), tag.get_string(ItemKey::Label).map(Into::into));
+        add(gettext("ISRC"), tag.get_string(ItemKey::Isrc).map(Into::into));
+        add(gettext("ReplayGain track"), tag.get_string(ItemKey::ReplayGainTrackGain).map(Into::into));
+        add(gettext("ReplayGain album"), tag.get_string(ItemKey::ReplayGainAlbumGain).map(Into::into));
+        add(gettext("Encoded with"), tag.get_string(ItemKey::EncoderSoftware).map(Into::into));
+        add(gettext("Comment"), clean(tag.comment()));
         info.rows = rows;
 
         // Front cover first, any picture otherwise.
@@ -164,7 +168,8 @@ fn read_tags(path: &std::path::Path) -> TagInfo {
     }
     let tag_types: Vec<String> = file.tags().iter().map(|t| format!("{:?}", t.tag_type())).collect();
     if !tag_types.is_empty() {
-        info.rows.push(("Tag", tag_types.join(", ")));
+        // Translators: the kinds of metadata in the file (ID3v2, Vorbis comments…).
+        info.rows.push((gettext("Tags"), tag_types.join(", ")));
     }
     info
 }
@@ -189,12 +194,12 @@ fn format_name(t: lofty::file::FileType) -> String {
     }
 }
 
-/// 44100 → "44,1 kHz", 48000 → "48 kHz".
+/// 44100 → "44.1 kHz" ("44,1 kHz" in Italian), 48000 → "48 kHz".
 fn format_rate(hz: u32) -> String {
     if hz.is_multiple_of(1000) {
         format!("{} kHz", hz / 1000)
     } else {
-        format!("{:.1} kHz", hz as f64 / 1000.0).replace('.', ",")
+        format!("{} kHz", decimal(hz as f64 / 1000.0, 1))
     }
 }
 
@@ -209,13 +214,14 @@ fn format_time(us: i64) -> String {
 }
 
 /// Popover rows for the loudness: label, value, warning flag.
-fn loudness_rows(l: &Loudness) -> [(&'static str, String, bool); 3] {
-    let n = |v: f64| format!("{v:.1}").replace('.', ",").replace('-', "−");
-    let peak = if l.true_peak.is_finite() { format!("{} dBTP", n(l.true_peak)) } else { "silenzio".into() };
+fn loudness_rows(l: &Loudness) -> [(String, String, bool); 3] {
+    let n = |v: f64| decimal(v, 1);
+    let peak = if l.true_peak.is_finite() { format!("{} dBTP", n(l.true_peak)) } else { gettext("silence") };
     [
-        ("Loudness", format!("{} LUFS integrati", n(l.integrated)), false),
-        ("Range", format!("{} LU", n(l.range)), false),
-        ("Picco reale", peak, l.true_peak > PEAK_WARNING_DBTP),
+        (gettext("Loudness"), gettext_f("{value} LUFS integrated", &[("value", &n(l.integrated))]), false),
+        // Translators: loudness range, in LU.
+        (gettext("Range"), format!("{} LU", n(l.range)), false),
+        (gettext("True peak"), peak, l.true_peak > PEAK_WARNING_DBTP),
     ]
 }
 
@@ -304,7 +310,7 @@ impl AudioView {
         if duration_us > 0 {
             wave.set_expected((duration_us as f64 / SEC as f64 * BUCKETS_PER_SECOND).ceil() as usize);
         }
-        let play = gtk::Button::builder().icon_name("media-playback-pause-symbolic").tooltip_text("Riproduci / pausa (k)").valign(gtk::Align::Center).build();
+        let play = gtk::Button::builder().icon_name("media-playback-pause-symbolic").tooltip_text(gettext("Play / pause (k)")).valign(gtk::Align::Center).build();
         play.add_css_class("circular");
         play.add_css_class("suggested-action");
         let time = gtk::Label::new(Some(&format!("0:00 / {}", format_time(duration_us))));
@@ -329,18 +335,18 @@ impl AudioView {
             .build();
 
         // Properties popover.
-        let mut rows: Vec<(&'static str, String, bool)> = Vec::new();
+        let mut rows: Vec<(String, String, bool)> = Vec::new();
         if let Some(f) = &info.format {
-            rows.push(("Formato", f.clone(), false));
+            rows.push((gettext("Format"), f.clone(), false));
         }
         if let Some(t) = &info.technical {
-            rows.push(("Audio", t.clone(), false));
+            rows.push((gettext("Audio"), t.clone(), false));
         }
         if duration_us > 0 {
-            rows.push(("Durata", format_time(duration_us), false));
+            rows.push((gettext("Duration"), format_time(duration_us), false));
         }
         for (label, value) in &info.rows {
-            rows.push((label, value.clone(), false));
+            rows.push((label.clone(), value.clone(), false));
         }
         let (info_button, props_grid) = properties_button(&rows);
 
@@ -392,7 +398,7 @@ impl AudioView {
                     Message::Done(Some(l)) => {
                         if let Some(grid) = weak_grid.upgrade() {
                             for (label, value, warn) in loudness_rows(&l) {
-                                add_row(&grid, label, &value, warn);
+                                add_row(&grid, &label, &value, warn);
                             }
                         }
                     }
@@ -486,7 +492,7 @@ fn add_row(grid: &gtk::Grid, label: &str, value: &str, warn: bool) {
     grid.attach(&val, 1, row, 1, 1);
 }
 
-fn properties_button(rows: &[(&'static str, String, bool)]) -> (gtk::MenuButton, gtk::Grid) {
+fn properties_button(rows: &[(String, String, bool)]) -> (gtk::MenuButton, gtk::Grid) {
     let grid = gtk::Grid::builder().row_spacing(4).column_spacing(12).build();
     for (label, value, warn) in rows {
         add_row(&grid, label, value, *warn);
@@ -501,7 +507,7 @@ fn properties_button(rows: &[(&'static str, String, bool)]) -> (gtk::MenuButton,
     let popover = gtk::Popover::builder().child(&scroll).build();
     let button = gtk::MenuButton::builder()
         .icon_name("help-about-symbolic")
-        .tooltip_text("Informazioni sul brano")
+        .tooltip_text(gettext("About this song"))
         .popover(&popover)
         .build();
     (button, grid)
@@ -528,14 +534,14 @@ mod tests {
 
     #[test]
     fn formatting() {
-        assert_eq!(format_rate(44_100), "44,1 kHz");
+        assert_eq!(format_rate(44_100), "44.1 kHz");
         assert_eq!(format_rate(48_000), "48 kHz");
         assert_eq!(format_time(225 * SEC), "3:45");
         assert_eq!(format_time(3725 * SEC), "1:02:05");
         let l = Loudness { integrated: -9.84, range: 6.12, true_peak: -0.3 };
         let rows = loudness_rows(&l);
-        assert_eq!(rows[0].1, "−9,8 LUFS integrati");
-        assert_eq!(rows[1].1, "6,1 LU");
-        assert_eq!(rows[2], ("Picco reale", "−0,3 dBTP".to_string(), true));
+        assert_eq!(rows[0].1, "−9.8 LUFS integrated");
+        assert_eq!(rows[1].1, "6.1 LU");
+        assert_eq!(rows[2], ("True peak".to_string(), "−0.3 dBTP".to_string(), true));
     }
 }

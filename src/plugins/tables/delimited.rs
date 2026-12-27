@@ -1,5 +1,6 @@
 //! CSV and TSV: encoding, delimiter and header guessed from the file.
 
+use crate::i18n::gettext;
 use super::table::Table;
 use std::path::Path;
 
@@ -122,8 +123,8 @@ fn sniff(text: &str, tab_first: bool) -> u8 {
 
 pub fn delimiter_name(d: u8) -> String {
     match d {
-        b'\t' => "tabulazione".into(),
-        b' ' => "spazio".into(),
+        b'\t' => gettext("tab"),
+        b' ' => gettext("space"),
         c => format!("«{}»", c as char),
     }
 }

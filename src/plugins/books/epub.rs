@@ -7,7 +7,8 @@
 
 use super::super::archive::libarchive;
 use super::super::{LocalBoxFuture, Plugin};
-use super::{collapse_spaces, html_to_text, info_button, language_name, parse_xml, plural, Element, MAX_READ};
+use super::{collapse_spaces, html_to_text, info_button, parse_xml, Element, MAX_READ};
+use crate::i18n::{gettext, language_name, ngettext_f};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
 use crate::view::{Host, KeyResult, View};
@@ -35,7 +36,7 @@ impl Plugin for EpubPlugin {
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
             let path = meta.path.clone();
-            let book = gio::spawn_blocking(move || read_book(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+            let book = gio::spawn_blocking(move || read_book(&path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
             Ok(Box::new(BookView::new(meta, host, book)) as Box<dyn View>)
         })
     }
@@ -134,7 +135,7 @@ fn read_book(path: &Path) -> anyhow::Result<Book> {
         .and_then(|t| parse_xml(&t))
         .and_then(|root| root.find(&|e| e.name == "rootfile" && e.attr("media-type").is_none_or(|m| m == "application/oebps-package+xml")).and_then(|e| e.attr("full-path")).map(|p| resolve("", p)))
         .or_else(|| files.keys().find(|k| k.to_ascii_lowercase().ends_with(".opf")).cloned())
-        .ok_or_else(|| anyhow::anyhow!("EPUB senza documento di pacchetto (OPF)"))?;
+        .ok_or_else(|| anyhow::anyhow!("EPUB without a package document (OPF)"))?;
     let opf = text_of(&opf_path).and_then(|t| parse_xml(&t)).ok_or_else(|| anyhow::anyhow!("OPF illeggibile: {opf_path}"))?;
     let base = dir_of(&opf_path).to_string();
 
@@ -335,15 +336,19 @@ fn read_metadata(m: &Element, book: &mut Book) {
     }
 }
 
-fn role_name(code: &str) -> Option<&'static str> {
+/// The role of a contributor, from its MARC relator code.
+fn role_name(code: &str) -> Option<String> {
     Some(match code {
-        "edt" => "curatore",
-        "trl" => "traduttore",
-        "ill" => "illustratore",
-        "aui" => "introduzione",
-        "aft" => "postfazione",
-        "nrt" => "voce",
-        "bkp" => "produttore",
+        "edt" => gettext("editor"),
+        "trl" => gettext("translator"),
+        "ill" => gettext("illustrator"),
+        // Translators: the author of the introduction of a book.
+        "aui" => gettext("introduction"),
+        // Translators: the author of the afterword of a book.
+        "aft" => gettext("afterword"),
+        // Translators: the narrator of an audiobook.
+        "nrt" => gettext("narrator"),
+        "bkp" => gettext("producer"),
         _ => return None,
     })
 }
@@ -478,7 +483,7 @@ impl BookView {
             text.append(&flow);
         }
         if book.drm {
-            let l = gtk::Label::builder().label("Protetto da DRM: il testo non è leggibile").xalign(0.0).margin_top(6).build();
+            let l = gtk::Label::builder().label(gettext("Protected by DRM: the text cannot be read")).xalign(0.0).margin_top(6).build();
             l.add_css_class("warning");
             text.append(&l);
         }
@@ -505,14 +510,14 @@ impl BookView {
                 list.append(&l);
             }
             let exp = gtk::Expander::builder().child(&list).expanded(book.toc.len() <= 25).build();
-            exp.set_label_widget(Some(&section_title(&format!("Indice · {}", plural(book.toc.len(), "voce", "voci")))));
+            exp.set_label_widget(Some(&section_title(&ngettext_f("Contents · {n} entry", "Contents · {n} entries", book.toc.len() as u32, &[("n", &book.toc.len().to_string())]))));
             column.append(&exp);
         }
         if !book.excerpt.is_empty() {
             let l = gtk::Label::builder().label(&book.excerpt).xalign(0.0).wrap(true).selectable(true).margin_top(8).build();
             l.add_css_class("sbircia-book-text");
             let exp = gtk::Expander::builder().child(&l).expanded(true).build();
-            exp.set_label_widget(Some(&section_title("Inizio del libro")));
+            exp.set_label_widget(Some(&section_title(&gettext("Beginning of the book"))));
             column.append(&exp);
         }
 
@@ -520,34 +525,40 @@ impl BookView {
         let scroller = gtk::ScrolledWindow::builder().child(&clamp).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
 
         // Info popover.
-        let mut rows: Vec<(&str, String)> = Vec::new();
+        let mut rows: Vec<(String, String)> = Vec::new();
         if let Some(t) = &book.title {
-            rows.push(("Titolo", t.clone()));
+            rows.push((gettext("Title"), t.clone()));
         }
         if !book.authors.is_empty() {
-            rows.push(("Autori", book.authors.join(", ")));
+            rows.push((gettext("Authors"), book.authors.join(", ")));
         }
         if !book.contributors.is_empty() {
-            rows.push(("Contributi", book.contributors.join(", ")));
+            rows.push((gettext("Contributors"), book.contributors.join(", ")));
         }
-        for (label, v) in [("Editore", &book.publisher), ("Pubblicato", &book.date), ("Identificativo", &book.identifier), ("Diritti", &book.rights), ("Modificato", &book.modified)] {
+        for (label, v) in [
+            (gettext("Publisher"), &book.publisher),
+            (gettext("Published"), &book.date),
+            (gettext("Identifier"), &book.identifier),
+            (gettext("Rights"), &book.rights),
+            (gettext("Modified"), &book.modified),
+        ] {
             if let Some(v) = v {
                 rows.push((label, v.clone()));
             }
         }
         if let Some(l) = &book.language {
-            rows.push(("Lingua", language_name(l)));
+            rows.push((gettext("Language"), language_name(l)));
         }
-        rows.push(("Formato", book.format.clone()));
+        rows.push((gettext("Format"), book.format.clone()));
         if book.chapters > 0 {
-            rows.push(("Capitoli", book.chapters.to_string()));
+            rows.push((gettext("Chapters"), book.chapters.to_string()));
         }
         if book.drm {
-            rows.push(("Protezione", "DRM".into()));
+            rows.push((gettext("Protection"), "DRM".into()));
         }
-        let info_button = info_button(&rows, "Informazioni sul libro");
+        let info_button = info_button(&rows, &gettext("About this book"));
 
-        let description = [book.authors.first().cloned(), Some(book.format.clone()), (book.chapters > 0).then(|| plural(book.chapters, "capitolo", "capitoli"))]
+        let description = [book.authors.first().cloned(), Some(book.format.clone()), (book.chapters > 0).then(|| ngettext_f("{n} chapter", "{n} chapters", book.chapters as u32, &[("n", &book.chapters.to_string())]))]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -644,7 +655,7 @@ mod tests {
         read_metadata(opf.child("metadata").unwrap(), &mut book);
         assert_eq!(book.title.as_deref(), Some("Il nome della rosa"));
         assert_eq!(book.authors, ["Umberto Eco"]);
-        assert_eq!(book.contributors, ["Mario Rossi (traduttore)"]);
+        assert_eq!(book.contributors, ["Mario Rossi (translator)"]);
         assert_eq!(book.identifier.as_deref(), Some("ISBN 9788845278655"));
         assert_eq!(book.description.as_deref(), Some("Un giallo medievale."));
         assert_eq!((book.series.as_deref(), book.series_index.as_deref()), (Some("Romanzi"), Some("1")));

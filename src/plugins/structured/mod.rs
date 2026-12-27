@@ -15,6 +15,7 @@
 mod doc;
 mod parse;
 
+use crate::i18n::{gettext, gettext_f, grouped, ngettext_n};
 use super::{LocalBoxFuture, Plugin};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
@@ -75,9 +76,9 @@ impl Plugin for StructuredPlugin {
 
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
-            let format = format_of(&meta).ok_or_else(|| anyhow::anyhow!("formato non riconosciuto"))?;
+            let format = format_of(&meta).ok_or_else(|| anyhow::anyhow!("unknown format"))?;
             if meta.size > MAX_BYTES {
-                anyhow::bail!("file troppo grande per l'albero ({})", glib::format_size(meta.size));
+                anyhow::bail!("file too large for the tree ({})", glib::format_size(meta.size));
             }
             let path = meta.path.clone();
             let parsed = gio::spawn_blocking(move || -> anyhow::Result<Result<Doc, parse::SyntaxError>> {
@@ -85,7 +86,7 @@ impl Plugin for StructuredPlugin {
                 Ok(parse::parse(&text, format))
             })
             .await
-            .map_err(|_| anyhow::anyhow!("il parser è andato in panico"))??;
+            .map_err(|_| anyhow::anyhow!("the parser panicked"))??;
             let view: Box<dyn View> = match parsed {
                 Ok(doc) => Box::new(StructuredView::new(meta, host, format, Ok(Arc::new(doc)))),
                 Err(e) => Box::new(StructuredView::new(meta, host, format, Err(e))),
@@ -283,7 +284,7 @@ impl StructuredView {
             Err(e) => (None, Some(e)),
         };
 
-        let search = gtk::SearchEntry::builder().placeholder_text("Cerca chiavi e valori (Ctrl+F)").hexpand(true).build();
+        let search = gtk::SearchEntry::builder().placeholder_text(gettext("Search keys and values (Ctrl+F)")).hexpand(true).build();
         let results_note = gtk::Label::builder().visible(false).build();
         results_note.add_css_class("caption");
         results_note.add_css_class("dim-label");
@@ -298,7 +299,7 @@ impl StructuredView {
 
         let tree_stack = gtk::Stack::new();
         tree_stack.add_named(&scroller, Some("list"));
-        tree_stack.add_named(&adw::StatusPage::builder().icon_name("system-search-symbolic").title("Nessun risultato").build(), Some("no-results"));
+        tree_stack.add_named(&adw::StatusPage::builder().icon_name("system-search-symbolic").title(gettext("No results")).build(), Some("no-results"));
         let tree_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         tree_page.append(&search_bar);
         tree_page.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -309,14 +310,15 @@ impl StructuredView {
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         if let Some(e) = &error {
-            let banner = adw::Banner::new(&format!("{} non valido — {e}", format.name()));
+            let banner = // Translators: {format} is JSON, YAML, TOML or XML; {error} says what is wrong and where.
+            adw::Banner::new(&gettext_f("Invalid {format} — {error}", &[("format", format.name()), ("error", &e.to_string())]));
             banner.set_revealed(true);
             root.append(&banner);
         }
         root.append(&stack);
 
-        let tree_button = gtk::ToggleButton::builder().icon_name("view-list-symbolic").tooltip_text("Albero").active(true).build();
-        let text_button = gtk::ToggleButton::builder().icon_name("text-x-generic-symbolic").tooltip_text("Testo").group(&tree_button).build();
+        let tree_button = gtk::ToggleButton::builder().icon_name("view-list-symbolic").tooltip_text(gettext("Tree")).active(true).build();
+        let text_button = gtk::ToggleButton::builder().icon_name("text-x-generic-symbolic").tooltip_text(gettext("Text")).group(&tree_button).build();
         let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         switcher.add_css_class("linked");
         switcher.append(&tree_button);
@@ -421,7 +423,11 @@ impl StructuredView {
             }
             this.0.search_mode.set(true);
             let note = &this.0.results_note;
-            note.set_label(&if more { format!("primi {MAX_RESULTS} risultati") } else { plural(found.len(), "risultato", "risultati") });
+            note.set_label(&if more {
+                gettext_f("first {n} results", &[("n", &grouped(MAX_RESULTS as u64))])
+            } else {
+                ngettext_n("{n} result", "{n} results", found.len() as u64)
+            });
             note.set_visible(!found.is_empty());
             let empty = found.is_empty();
             let model = this.tree_model(NodeList::new(&doc, Source::Ids(Rc::from(found))));
@@ -461,8 +467,8 @@ impl StructuredView {
                 gesture.set_state(gtk::EventSequenceState::Claimed);
                 inner.selection.set_selected(item.position());
                 let menu = gio::Menu::new();
-                for (label, action) in [("Copia valore", "tree.copy-value"), ("Copia percorso", "tree.copy-path")] {
-                    let mi = gio::MenuItem::new(Some(label), None);
+                for (label, action) in [(gettext("Copy value"), "tree.copy-value"), (gettext("Copy path"), "tree.copy-path")] {
+                    let mi = gio::MenuItem::new(Some(&label), None);
                     mi.set_action_and_target_value(Some(action), Some(&id.to_variant()));
                     menu.append_item(&mi);
                 }
@@ -519,7 +525,7 @@ impl StructuredView {
         let Some(doc) = self.0.doc.as_ref() else { return };
         let text = if path { doc.path(id) } else { doc.copy_text(id) };
         self.0.root.clipboard().set_text(&text);
-        self.0.host.notify(if path { "Percorso copiato" } else { "Valore copiato" });
+        self.0.host.notify(&if path { gettext("Path copied") } else { gettext("Value copied") });
     }
 
     fn setup_signals(&self) {
@@ -567,7 +573,7 @@ impl StructuredView {
             self.0.stack.set_visible_child_name("text");
             return;
         }
-        let loading = crate::render::status_widget("Caricamento del testo…", &self.0.meta.name);
+        let loading = crate::render::status_widget(&gettext("Loading the text…"), &self.0.meta.name);
         self.0.stack.add_named(&loading, Some("loading"));
         self.0.stack.set_visible_child_name("loading");
 
@@ -585,14 +591,14 @@ impl StructuredView {
                     let mut pretty = String::new();
                     let complete = doc.write_json(doc.root, &mut pretty, crate::render::TEXT_LIMIT as usize);
                     let note = if complete {
-                        "JSON su una sola riga: mostrato riformattato".to_string()
+                        gettext("JSON on a single line: shown reformatted")
                     } else {
-                        format!("JSON su una sola riga: mostrati riformattati i primi {limit}")
+                        gettext_f("JSON on a single line: the first {size} shown reformatted", &[("size", &limit)])
                     };
                     return Ok((pretty, Some(note)));
                 }
                 let truncated = std::fs::metadata(&path).is_ok_and(|m| m.len() > crate::render::TEXT_LIMIT);
-                Ok((text, truncated.then(|| format!("Mostrati i primi {limit} del file"))))
+                Ok((text, truncated.then(|| gettext_f("Showing the first {size} of the file", &[("size", &limit)]))))
             })
             .await;
             let Some(this) = weak.upgrade().map(StructuredView) else { return };
@@ -613,7 +619,7 @@ impl StructuredView {
                     }
                     this.0.source_view.replace(Some(view));
                 }
-                _ => page.append(&crate::render::status_widget("Impossibile leggere il file", &this.0.meta.name)),
+                _ => page.append(&crate::render::status_widget(&gettext("Cannot read the file"), &this.0.meta.name)),
             }
             this.0.stack.add_named(&page, Some("text"));
             if this.0.text_button.is_active() {
@@ -674,7 +680,7 @@ fn bind_row(doc: &Doc, entry: Entry, as_path: bool, key: &gtk::Label, chip: &gtk
             key.set_label(&format!("[{} … {}]", start, start + len - 1));
             key.set_css_classes(&["sbircia-index"]);
             key.set_visible(true);
-            chip.set_label(&plural(len as usize, "elemento", "elementi"));
+            chip.set_label(&ngettext_n("{n} item", "{n} items", len as u64));
             chip.set_css_classes(&["sbircia-chip", "sbircia-array"]);
             chip.set_tooltip_text(None);
             return;
@@ -710,10 +716,12 @@ fn bind_row(doc: &Doc, entry: Entry, as_path: bool, key: &gtk::Label, chip: &gtk
 
     let count = doc.child_count(id) as usize;
     let (text, class) = match n.kind {
-        Kind::Object => (if count == 0 { "{ } vuoto".into() } else { format!("{{ }} {}", plural(count, "chiave", "chiavi")) }, "sbircia-object"),
-        Kind::Array => (if count == 0 { "[ ] vuoto".into() } else { format!("[ ] {}", plural(count, "elemento", "elementi")) }, "sbircia-array"),
-        Kind::Element => (if count == 0 { "vuoto".into() } else { plural(count, "nodo", "nodi") }, "sbircia-object"),
-        Kind::String | Kind::Text if doc.value(id).is_empty() => ("vuota".into(), "sbircia-null"),
+        // Translators: an object, an array or an XML element with nothing inside.
+        Kind::Object => (if count == 0 { format!("{{ }} {}", gettext("empty")) } else { format!("{{ }} {}", ngettext_n("{n} key", "{n} keys", count as u64)) }, "sbircia-object"),
+        Kind::Array => (if count == 0 { format!("[ ] {}", gettext("empty")) } else { format!("[ ] {}", ngettext_n("{n} item", "{n} items", count as u64)) }, "sbircia-array"),
+        Kind::Element => (if count == 0 { gettext("empty") } else { ngettext_n("{n} node", "{n} nodes", count as u64) }, "sbircia-object"),
+        // Translators: a string with no characters.
+        Kind::String | Kind::Text if doc.value(id).is_empty() => (gettext("empty string"), "sbircia-null"),
         Kind::String => (shown(doc.value(id)), "sbircia-string"),
         Kind::Text => (shown(doc.value(id)), "sbircia-text"),
         Kind::Number => (doc.value(id).to_string(), "sbircia-number"),
@@ -797,8 +805,8 @@ impl View for StructuredView {
     fn description(&self) -> Option<String> {
         let name = self.0.format.name();
         Some(match &self.0.doc {
-            Some(doc) => format!("{name} · {}", plural(doc.value_count(), "valore", "valori")),
-            None => format!("{name} non valido"),
+            Some(doc) => format!("{name} · {}", ngettext_n("{n} value", "{n} values", doc.value_count() as u64)),
+            None => gettext_f("Invalid {format}", &[("format", name)]),
         })
     }
 
@@ -879,19 +887,6 @@ impl View for StructuredView {
         }
         KeyResult::Ignored
     }
-}
-
-fn plural(n: usize, one: &str, many: &str) -> String {
-    let digits = n.to_string();
-    // 12345 -> 12.345
-    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            grouped.push('.');
-        }
-        grouped.push(c);
-    }
-    format!("{grouped} {}", if n == 1 { one } else { many })
 }
 
 fn install_css() {
@@ -1010,6 +1005,5 @@ mod tests {
         assert_eq!(super::group_step(1001), 1000);
         assert_eq!(super::group_step(1_000_000), 1000);
         assert_eq!(super::group_step(1_000_001), 1_000_000);
-        assert_eq!(super::plural(1234567, "valore", "valori"), "1.234.567 valori");
     }
 }

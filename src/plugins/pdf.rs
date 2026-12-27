@@ -15,6 +15,7 @@
 //!   Shift+↓ / ↑      scroll a little
 
 use super::{LocalBoxFuture, Plugin};
+use crate::i18n::{decimal, gettext, gettext_f, ngettext_f};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
 use crate::view::{Host, KeyResult, View};
@@ -71,7 +72,7 @@ struct Info {
     /// Page labels ("iv", "A-3"), when the document defines them.
     labels: Vec<Option<String>>,
     /// Label / value pairs for the properties popover.
-    props: Vec<(&'static str, String)>,
+    props: Vec<(String, String)>,
     /// "A4 verticale" or "120 × 80 mm" (first page; "formati misti" if they differ).
     paper: String,
 }
@@ -249,28 +250,30 @@ fn document_info(doc: &poppler::Document, with_password: bool) -> Info {
         Some(&first) => {
             let mixed = sizes.iter().any(|&(w, h)| (w - first.0).abs() > 2.0 || (h - first.1).abs() > 2.0);
             if mixed {
-                "formati misti".into()
+                // Translators: the pages of the PDF have different sizes.
+                gettext("mixed sizes")
             } else {
                 paper_name(first.0, first.1)
             }
         }
     };
 
-    let mut props: Vec<(&'static str, String)> = Vec::new();
-    let mut add = |label: &'static str, value: Option<String>| {
+    let mut props: Vec<(String, String)> = Vec::new();
+    let mut add = |label: String, value: Option<String>| {
         if let Some(v) = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
             props.push((label, v));
         }
     };
-    add("Titolo", doc.title().map(Into::into));
-    add("Autore", doc.author().map(Into::into));
-    add("Oggetto", doc.subject().map(Into::into));
-    add("Parole chiave", doc.keywords().map(Into::into));
-    add("Creato con", doc.creator().map(Into::into));
-    add("Produttore", doc.producer().map(Into::into));
-    add("Creato il", doc.creation_date_time().and_then(|d| format_date(&d)));
-    add("Modificato il", doc.modification_date_time().and_then(|d| format_date(&d)));
-    add("Pagine", Some(n.to_string()));
+    add(gettext("Title"), doc.title().map(Into::into));
+    add(gettext("Author"), doc.author().map(Into::into));
+    add(gettext("Subject"), doc.subject().map(Into::into));
+    add(gettext("Keywords"), doc.keywords().map(Into::into));
+    add(gettext("Created with"), doc.creator().map(Into::into));
+    // Translators: the program that wrote the PDF file.
+    add(gettext("Producer"), doc.producer().map(Into::into));
+    add(gettext("Created"), doc.creation_date_time().and_then(|d| format_date(&d)));
+    add(gettext("Modified"), doc.modification_date_time().and_then(|d| format_date(&d)));
+    add(gettext("Pages"), Some(n.to_string()));
     let size_detail = sizes.first().map(|&(w, h)| {
         let detail = format!("{} × {} mm  ·  {} × {} pt", mm(w), mm(h), w.round(), h.round());
         if paper.is_empty() || paper.contains("mm") {
@@ -279,39 +282,41 @@ fn document_info(doc: &poppler::Document, with_password: bool) -> Info {
             format!("{paper}  ({detail})")
         }
     });
-    add("Formato", size_detail);
+    // Translators: the paper size of the pages.
+    add(gettext("Paper size"), size_detail);
     let mut version = doc.pdf_version_string().map(|v| v.to_string());
     if let Some(sub) = doc.pdf_subtype_string() {
         // PDF/A-1b, PDF/X-4…: tells a print shop or an archive what they need to know.
         version = Some(format!("{} · {}", version.unwrap_or_default(), sub).trim_start_matches(" · ").into());
     }
-    add("Versione", version);
-    add("Per il web", doc.is_linearized().then(|| "ottimizzato (linearizzato)".into()));
+    add(gettext("Version"), version);
+    add(gettext("Web"), doc.is_linearized().then(|| gettext("optimized (linearized)")));
 
     let perms = doc.permissions();
     let mut denied = Vec::new();
     if !perms.contains(poppler::Permissions::OK_TO_PRINT) {
-        denied.push("stampa");
+        denied.push(gettext("printing"));
     }
     if !perms.contains(poppler::Permissions::OK_TO_COPY) {
-        denied.push("copia del testo");
+        denied.push(gettext("copying text"));
     }
     if !perms.contains(poppler::Permissions::OK_TO_MODIFY) {
-        denied.push("modifica");
+        denied.push(gettext("editing"));
     }
     let mut security = Vec::new();
     if with_password {
-        security.push("aperto con password".to_string());
+        security.push(gettext("opened with a password"));
     }
     if !denied.is_empty() {
-        security.push(format!("non consentiti: {}", denied.join(", ")));
+        // Translators: {list} is a list of actions, such as "printing, editing".
+        security.push(gettext_f("not allowed: {list}", &[("list", &denied.join(", "))]));
     }
-    add("Sicurezza", (!security.is_empty()).then(|| security.join(" · ")));
-    add("JavaScript", doc.has_javascript().then(|| "presente".into()));
+    add(gettext("Security"), (!security.is_empty()).then(|| security.join(" · ")));
+    add(gettext("JavaScript"), doc.has_javascript().then(|| gettext("present")));
     let attachments = doc.n_attachments();
-    add("Allegati", (attachments > 0).then(|| attachments.to_string()));
+    add(gettext("Attachments"), (attachments > 0).then(|| attachments.to_string()));
     let signatures = doc.n_signatures();
-    add("Firme digitali", (signatures > 0).then(|| signatures.to_string()));
+    add(gettext("Digital signatures"), (signatures > 0).then(|| signatures.to_string()));
 
     Info { sizes, labels, props, paper }
 }
@@ -324,7 +329,7 @@ fn scan_fonts(doc: &poppler::Document) -> (Vec<Font>, bool) {
     if let Some(mut it) = info.scan(scanned) {
         loop {
             let subset = it.is_subset();
-            let raw = it.name().map(|s| s.to_string()).unwrap_or_else(|| "(senza nome)".into());
+            let raw = it.name().map(|s| s.to_string()).unwrap_or_else(|| gettext("(no name)"));
             // Subsets are called "ABCDEF+Helvetica".
             let name = match raw.split_once('+') {
                 Some((tag, rest)) if subset && tag.len() == 6 => rest.to_string(),
@@ -367,11 +372,11 @@ fn mm(pt: f64) -> String {
     if (v - v.round()).abs() < 0.05 {
         format!("{}", v.round())
     } else {
-        format!("{v:.1}")
+        decimal(v, 1)
     }
 }
 
-/// "A4 verticale", "Letter orizzontale", or "120 × 80 mm".
+/// "A4 portrait", "Letter landscape", or "120 × 80 mm".
 fn paper_name(w_pt: f64, h_pt: f64) -> String {
     const PAPERS: &[(&str, f64, f64)] = &[
         ("A0", 841.0, 1189.0),
@@ -391,8 +396,11 @@ fn paper_name(w_pt: f64, h_pt: f64) -> String {
     let (short, long) = if w <= h { (w, h) } else { (h, w) };
     for &(name, a, b) in PAPERS {
         if (short - a).abs() < 2.0 && (long - b).abs() < 2.0 {
-            let orientation = if w <= h { "verticale" } else { "orizzontale" };
-            return format!("{name} {orientation}");
+            return if w <= h {
+                gettext_f("{paper} portrait", &[("paper", name)])
+            } else {
+                gettext_f("{paper} landscape", &[("paper", name)])
+            };
         }
     }
     format!("{} × {} mm", mm(w_pt), mm(h_pt))
@@ -400,7 +408,8 @@ fn paper_name(w_pt: f64, h_pt: f64) -> String {
 
 fn format_date(date: &glib::DateTime) -> Option<String> {
     let local = date.to_local().ok()?;
-    local.format("%e %b %Y, %H:%M").ok().map(|s| s.trim().to_string())
+    // Translators: a date and time in a PDF's details, in strftime format (see `man date`).
+    local.format(&gettext("%e %b %Y, %H:%M")).ok().map(|s| s.trim().to_string())
 }
 
 // ---------------------------------------------------------------------------------------
@@ -455,7 +464,7 @@ glib::wrapper! {
 impl PdfPage {
     fn new(number: usize) -> Self {
         let page: Self = glib::Object::new();
-        page.update_property(&[gtk::accessible::Property::Label(&format!("Pagina {number}"))]);
+        page.update_property(&[gtk::accessible::Property::Label(&gettext_f("Page {n}", &[("n", &number.to_string())]))]);
         page
     }
 
@@ -623,7 +632,7 @@ impl Document {
             self.fonts_box.remove(&child);
         }
         if fonts.is_empty() {
-            self.fonts_box.append(&small_label("Nessun font (solo immagini o tracciati)", true));
+            self.fonts_box.append(&small_label(&gettext("No fonts (only images or paths)"), true));
         }
         for font in fonts {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -638,20 +647,22 @@ impl Document {
             let mut notes = vec![font.kind.to_string()];
             let status = if !font.embedded {
                 match &font.substitute {
-                    Some(sub) => format!("non incorporato → {sub}"),
-                    None => "non incorporato".into(),
+                    // Translators: a font missing from the PDF, and the one that replaces it.
+                    Some(sub) => gettext_f("not embedded → {font}", &[("font", sub)]),
+                    None => gettext("not embedded"),
                 }
             } else if font.subset {
-                "sottoinsieme".into()
+                // Translators: only the characters used are embedded.
+                gettext("subset")
             } else {
-                "incorporato".into()
+                gettext("embedded")
             };
             notes.push(status);
             let notes = small_label(&notes.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "), true);
             if !font.embedded {
                 notes.remove_css_class("dim-label");
                 notes.add_css_class("warning");
-                name.set_tooltip_text(Some("Non incorporato: su un altro computer o in tipografia verrà sostituito"));
+                name.set_tooltip_text(Some(&gettext("Not embedded: another computer or a print shop will replace it")));
             }
             row.append(&name);
             row.append(&notes);
@@ -659,7 +670,7 @@ impl Document {
         }
         if partial {
             self.fonts_box
-                .append(&small_label(&format!("(solo le prime {FONT_SCAN_PAGES} pagine)"), true));
+                .append(&small_label(&gettext_f("(only the first {n} pages)", &[("n", &FONT_SCAN_PAGES.to_string())]), true));
         }
     }
 
@@ -772,8 +783,9 @@ impl Document {
         self.current.set(current);
         let n = self.pages.len();
         let text = match &self.info.labels[current] {
-            Some(label) => format!("{label} ({} di {n})", current + 1),
-            None => format!("{} di {n}", current + 1),
+            // Translators: the page label printed in the PDF, then the page number, as in "iv (4 of 120)".
+            Some(label) => gettext_f("{label} ({n} of {total})", &[("label", label), ("n", &(current + 1).to_string()), ("total", &n.to_string())]),
+            None => gettext_f("{n} of {total}", &[("n", &(current + 1).to_string()), ("total", &n.to_string())]),
         };
         if self.page_label.label() != text {
             self.page_label.set_label(&text);
@@ -850,8 +862,8 @@ impl PdfView {
         // Properties popover: metadata grid + fonts (scanned on first opening).
         let props_grid = gtk::Grid::builder().row_spacing(4).column_spacing(12).build();
         let fonts_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        fonts_box.append(&small_label("Lettura dei font…", true));
-        let fonts_title = gtk::Label::builder().label("Font").xalign(0.0).margin_top(12).build();
+        fonts_box.append(&small_label(&gettext("Reading the fonts…"), true));
+        let fonts_title = gtk::Label::builder().label(gettext("Fonts")).xalign(0.0).margin_top(12).build();
         fonts_title.add_css_class("heading");
         let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
         content.append(&props_grid);
@@ -867,7 +879,7 @@ impl PdfView {
         let popover = gtk::Popover::builder().child(&popover_scroll).build();
         let info_button = gtk::MenuButton::builder()
             .icon_name("help-about-symbolic")
-            .tooltip_text("Informazioni sul documento")
+            .tooltip_text(gettext("About this document"))
             .popover(&popover)
             .visible(false)
             .build();
@@ -881,7 +893,7 @@ impl PdfView {
         });
 
         let password = gtk::PasswordEntry::builder().show_peek_icon(true).hexpand(true).build();
-        password.set_placeholder_text(Some("Password"));
+        password.set_placeholder_text(Some(&gettext("Password")));
         let lock_error = gtk::Label::new(None);
         lock_error.add_css_class("error");
         lock_error.set_visible(false);
@@ -902,10 +914,10 @@ impl PdfView {
     fn show_lock(&self) {
         let status = adw::StatusPage::builder()
             .icon_name("system-lock-screen-symbolic")
-            .title("Documento protetto")
-            .description("Serve la password per vederlo")
+            .title(gettext("Protected document"))
+            .description(gettext("A password is needed to see it"))
             .build();
-        let button = gtk::Button::with_label("Sblocca");
+        let button = gtk::Button::with_label(&gettext("Unlock"));
         button.add_css_class("suggested-action");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         row.append(&self.password);
@@ -958,7 +970,7 @@ impl PdfView {
                         parts.host.release_focus();
                     }
                     Err(OpenError::NeedsPassword) => {
-                        lock_error.set_label("Password errata");
+                        lock_error.set_label(&gettext("Wrong password"));
                         lock_error.set_visible(true);
                         password.select_region(0, -1);
                         password.grab_focus();
@@ -976,7 +988,7 @@ impl PdfView {
 impl ViewParts {
     fn show_document(&self, worker: Worker, info: Info) {
         for (row, (label, value)) in info.props.iter().enumerate() {
-            let key = gtk::Label::builder().label(*label).xalign(1.0).yalign(0.0).build();
+            let key = gtk::Label::builder().label(label).xalign(1.0).yalign(0.0).build();
             key.add_css_class("dim-label");
             let val = gtk::Label::builder()
                 .label(value)
@@ -1010,9 +1022,9 @@ impl View for PdfView {
 
     fn description(&self) -> Option<String> {
         let doc = self.parts.doc.borrow();
-        let Some(doc) = doc.as_ref() else { return Some("protetto da password".into()) };
+        let Some(doc) = doc.as_ref() else { return Some(gettext("password protected")) };
         let n = doc.pages.len();
-        let mut parts = vec![if n == 1 { "1 pagina".to_string() } else { format!("{n} pagine") }];
+        let mut parts = vec![ngettext_f("{n} page", "{n} pages", n as u32, &[("n", &n.to_string())])];
         if !doc.info.paper.is_empty() {
             parts.push(doc.info.paper.clone());
         }

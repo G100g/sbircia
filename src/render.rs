@@ -6,6 +6,7 @@
 use crate::meta::FileMeta;
 use crate::registry::Registry;
 use crate::view::{Host, View, WidgetView};
+use crate::i18n::{gettext, gettext_f, ngettext_f};
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use sourceview5::prelude::*;
@@ -97,14 +98,17 @@ fn file_details(meta: &FileMeta) -> Vec<String> {
     } else {
         lines.push(meta.mime.clone());
     }
-    lines.push(format!("{}  ({} byte)", glib::format_size(meta.size), meta.size));
+    let bytes = meta.size.to_string();
+    let bytes = ngettext_f("{n} byte", "{n} bytes", u32::try_from(meta.size).unwrap_or(u32::MAX), &[("n", &bytes)]);
+    lines.push(format!("{}  ({bytes})", glib::format_size(meta.size)));
     if meta.mtime > 0 {
         let date = glib::DateTime::from_unix_local(meta.mtime)
             .ok()
-            .and_then(|d| d.format("%e %B %Y, %H:%M").ok())
+            // Translators: date and time a file was modified, in strftime format (see `man date`).
+            .and_then(|d| d.format(&gettext("%e %B %Y, %H:%M")).ok())
             .map(|s| s.trim().to_string());
         if let Some(date) = date {
-            lines.push(format!("modificato il {date}"));
+            lines.push(gettext_f("modified on {date}", &[("date", &date)]));
         }
     }
     lines
@@ -125,7 +129,7 @@ fn thumbnail_widget(texture: &gdk::Texture, meta: &FileMeta) -> gtk::Widget {
         .selectable(true)
         .build();
     details.add_css_class("dim-label");
-    let note = gtk::Label::new(Some("Miniatura di sistema: nessuna anteprima specifica per questo formato"));
+    let note = gtk::Label::new(Some(&gettext("System thumbnail: no specific preview for this format")));
     note.add_css_class("caption");
     note.add_css_class("dim-label");
     let column = gtk::Box::builder()

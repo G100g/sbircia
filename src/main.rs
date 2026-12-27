@@ -5,6 +5,7 @@
 //!   sbircia FILE       open one file directly (development / testing)
 
 mod dbus;
+mod i18n;
 mod meta;
 mod plugins;
 mod registry;
@@ -22,12 +23,18 @@ use std::rc::Rc;
 const APP_ID: &str = "io.github.g100g.Sbircia";
 
 fn main() -> glib::ExitCode {
+    i18n::init();
     let args: Vec<String> = std::env::args().collect();
     let file_arg = args.get(1).cloned();
 
     match file_arg.as_deref() {
         Some("-h" | "--help") => {
-            println!("Uso: sbircia [FILE]\n      sbircia --list   plugin e script trovati\n\nSenza argomenti parte come servizio D-Bus per Nautilus.");
+            println!(
+                "{}",
+                i18n::gettext(
+                    "Usage: sbircia [FILE]\n       sbircia --list   the plugins and scripts found\n\nWithout arguments it runs as the D-Bus service for Nautilus."
+                )
+            );
             return glib::ExitCode::SUCCESS;
         }
         Some("--list" | "--list-plugins") => {

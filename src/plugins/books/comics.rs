@@ -9,7 +9,8 @@
 
 use super::super::archive::libarchive;
 use super::super::{LocalBoxFuture, Plugin};
-use super::{info_button, is_image_path, natural_cmp, parse_xml, plural, MAX_READ};
+use super::{info_button, is_image_path, natural_cmp, parse_xml, MAX_READ};
+use crate::i18n::{gettext, gettext_f, language_name, ngettext_f};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
 use crate::view::{Host, KeyResult, View};
@@ -51,7 +52,7 @@ impl Plugin for ComicsPlugin {
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
             let path = meta.path.clone();
-            let opened = gio::spawn_blocking(move || open(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+            let opened = gio::spawn_blocking(move || open(&path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
             Ok(Box::new(ComicView::new(meta, host, opened)) as Box<dyn View>)
         })
     }
@@ -83,7 +84,7 @@ fn open(path: &std::path::Path) -> anyhow::Result<Opened> {
     )?;
     let mut pages: Vec<String> = entries.iter().filter(|e| e.kind == libarchive::Kind::File && is_image_path(&e.path)).map(|e| e.path.clone()).collect();
     if pages.is_empty() {
-        anyhow::bail!("nessuna immagine nell'archivio");
+        anyhow::bail!("no images in the archive");
     }
     if entries.iter().any(|e| e.encrypted) {
         anyhow::bail!("archivio protetto da password");
@@ -103,7 +104,7 @@ fn open(path: &std::path::Path) -> anyhow::Result<Opened> {
 #[derive(Debug, Default)]
 struct ComicInfo {
     /// (label, value) in display order.
-    rows: Vec<(&'static str, String)>,
+    rows: Vec<(String, String)>,
     series: Option<String>,
     number: Option<String>,
     title: Option<String>,
@@ -116,25 +117,31 @@ impl ComicInfo {
         let get = |name: &str| root.child(name).and_then(|e| e.trimmed_text());
         let mut rows = Vec::new();
         for (field, label) in [
-            ("Series", "Serie"),
-            ("Number", "Numero"),
-            ("Volume", "Volume"),
-            ("Title", "Titolo"),
-            ("Writer", "Testi"),
-            ("Penciller", "Disegni"),
-            ("Inker", "Chine"),
-            ("Colorist", "Colori"),
-            ("Letterer", "Lettering"),
-            ("CoverArtist", "Copertina"),
-            ("Editor", "Editor"),
-            ("Publisher", "Editore"),
-            ("Imprint", "Collana"),
-            ("Genre", "Genere"),
-            ("LanguageISO", "Lingua"),
+            ("Series", gettext("Series")),
+            // Translators: the issue number of a comic.
+            ("Number", gettext("Number")),
+            ("Volume", gettext("Volume")),
+            ("Title", gettext("Title")),
+            // Translators: comic credits: who wrote the story.
+            ("Writer", gettext("Writer")),
+            // Translators: comic credits: who drew the pages in pencil.
+            ("Penciller", gettext("Penciller")),
+            // Translators: comic credits: who inked the pages.
+            ("Inker", gettext("Inker")),
+            ("Colorist", gettext("Colorist")),
+            ("Letterer", gettext("Letterer")),
+            // Translators: comic credits: who drew the cover.
+            ("CoverArtist", gettext("Cover")),
+            ("Editor", gettext("Editor")),
+            ("Publisher", gettext("Publisher")),
+            // Translators: a publisher's line of comics.
+            ("Imprint", gettext("Imprint")),
+            ("Genre", gettext("Genre")),
+            ("LanguageISO", gettext("Language")),
         ] {
             if let Some(mut v) = get(field) {
                 if field == "LanguageISO" {
-                    v = super::language_name(&v);
+                    v = language_name(&v);
                 }
                 rows.push((label, v));
             }
@@ -145,14 +152,15 @@ impl ComicInfo {
             _ => None,
         };
         if let Some(d) = date {
-            rows.push(("Data", d));
+            rows.push((gettext("Date"), d));
         }
         if let Some(s) = get("Summary") {
-            rows.push(("Trama", s));
+            rows.push((gettext("Summary"), s));
         }
         let right_to_left = get("Manga").is_some_and(|m| m.eq_ignore_ascii_case("YesAndRightToLeft"));
         if right_to_left {
-            rows.push(("Lettura", "da destra a sinistra".into()));
+            // Translators: the direction in which a manga is read.
+            rows.push((gettext("Reading"), gettext("right to left")));
         }
         Self { rows, series: get("Series"), number: get("Number"), title: get("Title"), right_to_left }
     }
@@ -224,7 +232,7 @@ fn worker(archive: PathBuf, pages: Arc<Vec<String>>, requests: async_channel::Re
         }
         let result = match raw.get(&page) {
             Some(data) => gdk::Texture::from_bytes(&glib::Bytes::from(data)).map_err(|e| e.to_string()),
-            None => Err("pagina non trovata nell'archivio".into()),
+            None => Err(gettext("page not found in the archive")),
         };
         if replies.send_blocking((page, result)).is_err() {
             return;
@@ -268,8 +276,8 @@ impl ComicView {
         let error = gtk::Label::builder().wrap(true).halign(gtk::Align::Center).valign(gtk::Align::Center).visible(false).build();
         error.add_css_class("dim-label");
 
-        let prev = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text("Pagina precedente (PgSu)").build();
-        let next = gtk::Button::builder().icon_name("go-next-symbolic").tooltip_text("Pagina successiva (PgGiù)").build();
+        let prev = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(gettext("Previous page (Page Up)")).build();
+        let next = gtk::Button::builder().icon_name("go-next-symbolic").tooltip_text(gettext("Next page (Page Down)")).build();
         for b in [&prev, &next] {
             b.add_css_class("flat");
             b.add_css_class("circular");
@@ -302,11 +310,11 @@ impl ComicView {
         let root = gtk::Overlay::builder().child(&column).build();
 
         let mut rows = info.rows.clone();
-        rows.push(("Pagine", n.to_string()));
-        rows.push(("Formato", meta.extension.to_uppercase()));
-        let info_button = info_button(&rows, "Informazioni sul fumetto");
+        rows.push((gettext("Pages"), n.to_string()));
+        rows.push((gettext("Format"), meta.extension.to_uppercase()));
+        let info_button = info_button(&rows, &gettext("About this comic"));
 
-        let mut description = vec![plural(n, "pagina", "pagine")];
+        let mut description = vec![ngettext_f("{n} page", "{n} pages", n as u32, &[("n", &n.to_string())])];
         if let Some(h) = info.headline() {
             description.insert(0, h);
         }
@@ -461,7 +469,7 @@ impl ComicView {
                 self.0.picture.set_paintable(gdk::Paintable::NONE);
                 self.0.spinner.set_visible(false);
                 self.0.spinner.stop();
-                self.0.error.set_label(&format!("Impossibile mostrare la pagina {}: {e}", page + 1));
+                self.0.error.set_label(&gettext_f("Cannot show page {n}: {error}", &[("n", &(page + 1).to_string()), ("error", &e)]));
                 self.0.error.set_visible(true);
             }
             (None, None) => {
@@ -519,7 +527,7 @@ mod tests {
         );
         assert_eq!(info.headline().as_deref(), Some("Saga #3"));
         assert!(info.right_to_left);
-        assert!(info.rows.contains(&("Data", "05/2012".to_string())));
-        assert!(info.rows.contains(&("Lingua", "italiano".to_string())));
+        assert!(info.rows.contains(&("Date".to_string(), "05/2012".to_string())));
+        assert!(info.rows.contains(&("Language".to_string(), "Italian".to_string())));
     }
 }

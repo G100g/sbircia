@@ -8,6 +8,7 @@
 
 mod render;
 
+use crate::i18n::{gettext, gettext_f, ngettext_n};
 use super::{LocalBoxFuture, Plugin};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
@@ -38,10 +39,10 @@ impl Plugin for MarkdownPlugin {
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
             if meta.size > MAX_BYTES {
-                anyhow::bail!("file troppo grande per l'anteprima ({})", glib::format_size(meta.size));
+                anyhow::bail!("file too large for a preview ({})", glib::format_size(meta.size));
             }
             let path = meta.path.clone();
-            let bytes = gio::spawn_blocking(move || std::fs::read(path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+            let bytes = gio::spawn_blocking(move || std::fs::read(path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
             let source = String::from_utf8_lossy(&bytes).into_owned();
             Ok(Box::new(MarkdownView::new(meta, host, source)) as Box<dyn View>)
         })
@@ -112,14 +113,14 @@ impl MarkdownView {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&stack);
 
-        let preview_button = gtk::ToggleButton::builder().icon_name("view-reveal-symbolic").tooltip_text("Anteprima").active(true).build();
-        let text_button = gtk::ToggleButton::builder().icon_name("text-x-generic-symbolic").tooltip_text("Testo").group(&preview_button).build();
+        let preview_button = gtk::ToggleButton::builder().icon_name("view-reveal-symbolic").tooltip_text(gettext("Preview")).active(true).build();
+        let text_button = gtk::ToggleButton::builder().icon_name("text-x-generic-symbolic").tooltip_text(gettext("Text")).group(&preview_button).build();
         let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         switcher.add_css_class("linked");
         switcher.append(&preview_button);
         switcher.append(&text_button);
 
-        let toc = (doc.headings.len() >= 2).then(|| gtk::MenuButton::builder().icon_name("view-list-bullet-symbolic").tooltip_text("Indice").build());
+        let toc = (doc.headings.len() >= 2).then(|| gtk::MenuButton::builder().icon_name("view-list-bullet-symbolic").tooltip_text(gettext("Contents")).build());
         let mut header: Vec<gtk::Widget> = Vec::new();
         if let Some(t) = &toc {
             header.push(t.clone().upcast());
@@ -229,7 +230,7 @@ impl MarkdownView {
         code.add_css_class("sbircia-md-code-text");
         let scroll = gtk::ScrolledWindow::builder().child(&code).vscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).build();
 
-        let copy = gtk::Button::builder().icon_name("edit-copy-symbolic").tooltip_text("Copia il codice").build();
+        let copy = gtk::Button::builder().icon_name("edit-copy-symbolic").tooltip_text(gettext("Copy the code")).build();
         copy.add_css_class("flat");
         copy.add_css_class("circular");
         copy.add_css_class("sbircia-md-copy");
@@ -237,7 +238,7 @@ impl MarkdownView {
         copy.connect_clicked(move |b| {
             b.clipboard().set_text(&text);
             if let Some(inner) = weak.upgrade() {
-                inner.host.notify("Codice copiato");
+                inner.host.notify(&gettext("Code copied"));
             }
         });
         // Top right: the language, then the copy button.
@@ -495,9 +496,10 @@ impl View for MarkdownView {
 
     fn description(&self) -> Option<String> {
         let words = self.0.doc.words;
-        let mut parts = vec!["Markdown".to_string(), format!("{} {}", grouped(words), if words == 1 { "parola" } else { "parole" })];
+        let mut parts = vec!["Markdown".to_string(), ngettext_n("{n} word", "{n} words", words as u64)];
         if words >= WORDS_PER_MINUTE {
-            parts.push(format!("{} min di lettura", words.div_ceil(WORDS_PER_MINUTE)));
+            // Translators: reading time, in minutes.
+            parts.push(gettext_f("{n} min read", &[("n", &words.div_ceil(WORDS_PER_MINUTE).to_string())]));
         }
         Some(parts.join(" · "))
     }
@@ -524,18 +526,6 @@ impl View for MarkdownView {
         }
         KeyResult::Handled
     }
-}
-
-fn grouped(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn install_css() {

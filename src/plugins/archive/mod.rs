@@ -11,6 +11,7 @@
 
 pub(super) mod libarchive;
 
+use crate::i18n::{gettext, gettext_f, grouped, ngettext_n};
 use super::{LocalBoxFuture, Plugin};
 use crate::registry::Manifest;
 use crate::meta::FileMeta;
@@ -231,7 +232,7 @@ struct ArchiveView(Rc<Inner>);
 impl ArchiveView {
     fn new(meta: FileMeta, host: Host, tree: Tree, truncated: bool) -> Self {
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Cerca nell'archivio (Ctrl+F)")
+            .placeholder_text(gettext("Search the archive (Ctrl+F)"))
             .hexpand(true)
             .build();
         let search_bar = gtk::Box::builder()
@@ -260,21 +261,21 @@ impl ArchiveView {
         stack.add_named(
             &adw::StatusPage::builder()
                 .icon_name("system-search-symbolic")
-                .title("Nessun risultato")
+                .title(gettext("No results"))
                 .build(),
             Some("no-results"),
         );
         stack.add_named(
             &adw::StatusPage::builder()
                 .icon_name("package-x-generic-symbolic")
-                .title("Archivio vuoto")
+                .title(gettext("Empty archive"))
                 .build(),
             Some("empty"),
         );
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         if truncated {
-            let banner = adw::Banner::new(&format!("L'archivio è molto grande: sono mostrati i primi {MAX_ENTRIES} elementi"));
+            let banner = adw::Banner::new(&gettext_f("The archive is very large: only the first {n} items are shown", &[("n", &grouped(MAX_ENTRIES as u64))]));
             banner.set_revealed(true);
             root.append(&banner);
         }
@@ -283,9 +284,9 @@ impl ArchiveView {
         root.append(&stack);
 
         let extract_all = gtk::Button::builder()
-            .label("Estrai tutto…")
+            .label(gettext("Extract All…"))
             .action_name("archive.extract-all")
-            .tooltip_text("Estrai l'intero archivio in una cartella")
+            .tooltip_text(gettext("Extract the whole archive to a folder"))
             .build();
 
         let this = Self(Rc::new(Inner {
@@ -369,7 +370,7 @@ impl ArchiveView {
     fn setup_columns(&self) {
         let cv = &self.0.column_view;
 
-        let name = gtk::ColumnViewColumn::new(Some("Nome"), Some(self.name_factory()));
+        let name = gtk::ColumnViewColumn::new(Some(&gettext("Name")), Some(self.name_factory()));
         name.set_expand(true);
         name.set_resizable(true);
         name.set_sorter(Some(&sorter(|a, b| {
@@ -377,9 +378,9 @@ impl ArchiveView {
         })));
         cv.append_column(&name);
 
-        let size = gtk::ColumnViewColumn::new(Some("Dimensione"), Some(label_factory(1.0, |n| {
+        let size = gtk::ColumnViewColumn::new(Some(&gettext("Size")), Some(label_factory(1.0, |n| {
             if n.is_dir {
-                plural(n.children.len(), "elemento", "elementi")
+                ngettext_n("{n} item", "{n} items", n.children.len() as u64)
             } else {
                 glib::format_size(n.size).to_string()
             }
@@ -389,7 +390,7 @@ impl ArchiveView {
         size.set_sorter(Some(&sorter(|a, b| a.size.cmp(&b.size))));
         cv.append_column(&size);
 
-        let date = gtk::ColumnViewColumn::new(Some("Modificato"), Some(label_factory(0.0, |n| format_date(n.mtime))));
+        let date = gtk::ColumnViewColumn::new(Some(&gettext("Modified")), Some(label_factory(0.0, |n| format_date(n.mtime))));
         date.set_fixed_width(170);
         date.set_resizable(true);
         date.set_sorter(Some(&sorter(|a, b| a.mtime.cmp(&b.mtime))));
@@ -415,7 +416,7 @@ impl ArchiveView {
                 .build();
             let lock = gtk::Image::builder()
                 .icon_name("channel-secure-symbolic")
-                .tooltip_text("Cifrato")
+                .tooltip_text(gettext("Encrypted"))
                 .visible(false)
                 .build();
             let hbox = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -522,7 +523,7 @@ impl ArchiveView {
             .await;
             let dest = match result {
                 Ok(Ok(dest)) => dest,
-                Ok(Err(e)) => return this.0.host.notify(&format!("Impossibile estrarre: {e:#}")),
+                Ok(Err(e)) => return this.0.host.notify(&gettext_f("Cannot extract: {error}", &[("error", &format!("{e:#}"))])),
                 Err(_) => return,
             };
             let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&dest)));
@@ -530,7 +531,7 @@ impl ArchiveView {
             match launcher.launch_future(Some(this.0.host.window())).await {
                 Ok(()) => {}
                 Err(e) if e.matches(gtk::DialogError::Dismissed) => {}
-                Err(e) => this.0.host.notify(&format!("Impossibile aprire: {e}")),
+                Err(e) => this.0.host.notify(&gettext_f("Cannot open: {error}", &[("error", &e.to_string())])),
             }
         });
     }
@@ -541,8 +542,8 @@ impl ArchiveView {
         glib::spawn_future_local(async move {
             let host = &this.0.host;
             let dialog = gtk::FileDialog::builder()
-                .title(if path.is_some() { "Estrai in…" } else { "Estrai l'archivio in…" })
-                .accept_label("Estrai qui")
+                .title(if path.is_some() { gettext("Extract To…") } else { gettext("Extract the Archive To…") })
+                .accept_label(gettext("Extract Here"))
                 .modal(true)
                 .build();
             if let Some(parent) = this.0.archive.parent() {
@@ -550,7 +551,7 @@ impl ArchiveView {
             }
             let Ok(folder) = dialog.select_folder_future(Some(host.window())).await else { return };
             let Some(folder) = folder.path() else {
-                return host.notify("Scegli una cartella locale");
+                return host.notify(&gettext("Choose a local folder"));
             };
 
             let (target, top_name) = match &path {
@@ -560,7 +561,7 @@ impl ArchiveView {
             let dest = unique_path(&folder.join(&top_name));
             let shown = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
 
-            let progress = adw::Toast::builder().title(format!("Estrazione di {shown}…")).timeout(0).build();
+            let progress = adw::Toast::builder().title(gettext_f("Extracting {name}…", &[("name", &shown)])).timeout(0).build();
             host.toast(progress.clone());
             let archive = this.0.archive.clone();
             let dest2 = dest.clone();
@@ -570,8 +571,8 @@ impl ArchiveView {
             match result {
                 Ok(Ok(_)) => {
                     let toast = adw::Toast::builder()
-                        .title(format!("Estratto: {shown}"))
-                        .button_label("Mostra")
+                        .title(gettext_f("Extracted: {name}", &[("name", &shown)]))
+                        .button_label(gettext("Show"))
                         .timeout(6)
                         .build();
                     let window = host.window().clone();
@@ -581,7 +582,7 @@ impl ArchiveView {
                     });
                     host.toast(toast);
                 }
-                Ok(Err(e)) => host.notify(&format!("Estrazione non riuscita: {e:#}")),
+                Ok(Err(e)) => host.notify(&gettext_f("Extraction failed: {error}", &[("error", &format!("{e:#}"))])),
                 Err(_) => {}
             }
         });
@@ -674,11 +675,12 @@ impl View for ArchiveView {
 
     fn description(&self) -> Option<String> {
         let t = &self.0.tree;
-        let mut parts = vec![plural(t.files, "file", "file")];
+        let mut parts = vec![ngettext_n("{n} file", "{n} files", t.files as u64)];
         if t.dirs > 0 {
-            parts.push(plural(t.dirs, "cartella", "cartelle"));
+            parts.push(ngettext_n("{n} folder", "{n} folders", t.dirs as u64));
         }
-        parts.push(format!("{} decompressi", glib::format_size(t.size)));
+        // Translators: the total size of the files once extracted.
+        parts.push(gettext_f("{size} uncompressed", &[("size", &glib::format_size(t.size))]));
         Some(parts.join(" · "))
     }
 
@@ -774,7 +776,7 @@ fn menu_factory() -> gtk::SignalListItemFactory {
         let item = obj.downcast_ref::<gtk::ListItem>().unwrap();
         let button = gtk::MenuButton::builder()
             .icon_name("view-more-symbolic")
-            .tooltip_text("Azioni")
+            .tooltip_text(gettext("Actions"))
             .halign(gtk::Align::Center)
             .valign(gtk::Align::Center)
             .build();
@@ -798,13 +800,13 @@ fn entry_menu(node: &Node) -> gio::Menu {
     };
     let menu = gio::Menu::new();
     if node.is_dir {
-        menu.append_item(&item("Estrai cartella…", "archive.extract"));
+        menu.append_item(&item(&gettext("Extract Folder…"), "archive.extract"));
     } else {
         let open = gio::Menu::new();
-        open.append_item(&item("Apri", "archive.open"));
-        open.append_item(&item("Apri con…", "archive.open-with"));
+        open.append_item(&item(&gettext("Open"), "archive.open"));
+        open.append_item(&item(&gettext("Open With…"), "archive.open-with"));
         menu.append_section(None, &open);
-        menu.append_item(&item("Estrai…", "archive.extract"));
+        menu.append_item(&item(&gettext("Extract…"), "archive.extract"));
     }
     menu
 }
@@ -822,13 +824,9 @@ fn format_date(mtime: i64) -> String {
         return "—".into();
     }
     glib::DateTime::from_unix_local(mtime)
-        .and_then(|d| d.format("%e %b %Y, %H:%M"))
+        .and_then(|d| d.format(&gettext("%e %b %Y, %H:%M")))
         .map(|s| s.trim().to_string())
         .unwrap_or_else(|_| "—".into())
-}
-
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 /// "foto.tar.gz" -> "foto".
@@ -841,7 +839,8 @@ fn archive_stem(name: &str) -> String {
     }
     match name.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem.to_string(),
-        _ => format!("{name} (estratto)"),
+        // Translators: the folder an archive without extension is extracted to.
+        _ => gettext_f("{name} (extracted)", &[("name", name)]),
     }
 }
 
@@ -905,7 +904,7 @@ mod tests {
         assert_eq!(archive_stem("foto.tar.gz"), "foto");
         assert_eq!(archive_stem("Foto.TAR.ZST"), "Foto");
         assert_eq!(archive_stem("a.b.zip"), "a.b");
-        assert_eq!(archive_stem(".zip"), ".zip (estratto)");
+        assert_eq!(archive_stem(".zip"), ".zip (extracted)");
     }
 
     #[test]

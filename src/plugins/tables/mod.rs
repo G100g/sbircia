@@ -12,6 +12,7 @@ mod sheets;
 mod sqlite;
 mod table;
 
+use crate::i18n::{gettext, gettext_f, grouped, ngettext_n};
 use super::{LocalBoxFuture, Plugin};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
@@ -61,22 +62,22 @@ impl Plugin for TablesPlugin {
 
     fn load(&self, meta: FileMeta, host: Host) -> LocalBoxFuture<anyhow::Result<Box<dyn View>>> {
         Box::pin(async move {
-            let kind = kind_of(&meta).ok_or_else(|| anyhow::anyhow!("formato non riconosciuto"))?;
+            let kind = kind_of(&meta).ok_or_else(|| anyhow::anyhow!("unknown format"))?;
             let path = meta.path.clone();
             let view: Box<dyn View> = match kind {
                 Kind::Csv { tabs } => {
                     if meta.size > MAX_CSV_BYTES {
-                        anyhow::bail!("file troppo grande per la tabella ({})", glib::format_size(meta.size));
+                        anyhow::bail!("file too large for the table ({})", glib::format_size(meta.size));
                     }
-                    let csv = gio::spawn_blocking(move || delimited::read(&path, tabs)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+                    let csv = gio::spawn_blocking(move || delimited::read(&path, tabs)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
                     Box::new(TablesView::csv(meta, host, csv))
                 }
                 Kind::Sheets => {
-                    let list = gio::spawn_blocking(move || sheets::list(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+                    let list = gio::spawn_blocking(move || sheets::list(&path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
                     Box::new(TablesView::sheets(meta, host, list))
                 }
                 Kind::Sqlite => {
-                    let db = gio::spawn_blocking(move || sqlite::read(&path)).await.map_err(|_| anyhow::anyhow!("lettura andata in panico"))??;
+                    let db = gio::spawn_blocking(move || sqlite::read(&path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
                     Box::new(TablesView::sqlite(meta, host, db))
                 }
             };
@@ -98,32 +99,23 @@ fn kind_of(meta: &FileMeta) -> Option<Kind> {
     })
 }
 
-/// 12345 → "12.345".
-fn grouped(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
-        }
-        out.push(c);
-    }
-    out
+fn rows_text(n: usize) -> String {
+    ngettext_n("{n} row", "{n} rows", n as u64)
 }
 
-/// "1.234 righe".
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{} {}", grouped(n), if n == 1 { one } else { many })
+fn columns_text(n: usize) -> String {
+    ngettext_n("{n} column", "{n} columns", n as u64)
 }
 
-/// "1.234 righe × 12 colonne", "prime 100.000 righe × 3 colonne".
+/// "1,234 rows × 12 columns", "first 100,000 rows × 3 columns".
 fn size_text(t: &Table) -> String {
-    let rows = plural(t.rows(), "riga", "righe");
-    let cols = plural(t.columns.len(), "colonna", "colonne");
+    let args = [("rows", rows_text(t.rows())), ("columns", columns_text(t.columns.len()))];
+    let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
     if t.truncated {
-        format!("prime {rows} × {cols}")
+        // Translators: only part of the table was read, as in "first 100,000 rows × 3 columns".
+        gettext_f("first {rows} × {columns}", &args)
     } else {
-        format!("{rows} × {cols}")
+        gettext_f("{rows} × {columns}", &args)
     }
 }
 
@@ -156,8 +148,8 @@ fn scrolling_tabs(tabs: &gtk::Box) -> gtk::Widget {
         });
         b
     };
-    let left = arrow("go-previous-symbolic", "Fogli precedenti", -1.0);
-    let right = arrow("go-next-symbolic", "Fogli successivi", 1.0);
+    let left = arrow("go-previous-symbolic", &gettext("Previous sheets"), -1.0);
+    let right = arrow("go-next-symbolic", &gettext("Next sheets"), 1.0);
 
     // Arrows only when the tabs overflow, each disabled at its end.
     let update = {
@@ -348,11 +340,12 @@ impl TablesView {
     fn csv(meta: FileMeta, host: Host, csv: delimited::Csv) -> Self {
         let t = &csv.table;
         let description = format!("{} · {}", if csv.delimiter == b'\t' { "TSV" } else { "CSV" }, size_text(t));
-        let inner = Self::base(meta, host, Source::Csv { encoding: csv.encoding }, description, Some(("view-grid-symbolic", "Tabella", "text-x-generic-symbolic", "Testo")));
+        let inner = Self::base(meta, host, Source::Csv { encoding: csv.encoding }, description, Some(("view-grid-symbolic", &gettext("Table"), "text-x-generic-symbolic", &gettext("Text"))));
         let this = Self(Rc::new(inner));
-        let mut status = vec![size_text(t), format!("separatore {}", delimited::delimiter_name(csv.delimiter)), csv.encoding.to_string()];
+        let mut status = vec![size_text(t), gettext_f("separator {separator}", &[("separator", &delimited::delimiter_name(csv.delimiter))]), csv.encoding.to_string()];
         if !t.has_header {
-            status.push("senza intestazione".into());
+            // Translators: the first row of the CSV file holds data, not column names.
+            status.push(gettext("no header"));
         }
         this.0.status.set_label(&status.join(" · "));
         this.0.root.append(&this.0.stack);
@@ -368,7 +361,7 @@ impl TablesView {
             "ods" => "OpenDocument",
             _ => "Excel",
         };
-        let description = format!("{kind} · {}", plural(list.len(), "foglio", "fogli"));
+        let description = format!("{kind} · {}", ngettext_n("{n} sheet", "{n} sheets", list.len() as u64));
         let names = list.iter().map(|s| s.name.clone()).collect();
         let inner = Self::base(meta, host, Source::Sheets { names, read: RefCell::default() }, description, None);
         let this = Self(Rc::new(inner));
@@ -383,7 +376,7 @@ impl TablesView {
             b.add_css_class("sbircia-tab");
             if sheet.hidden {
                 b.add_css_class("sbircia-tab-hidden");
-                b.set_tooltip_text(Some("Foglio nascosto"));
+                b.set_tooltip_text(Some(&gettext("Hidden sheet")));
             } else if start.is_none() {
                 start = Some((i, b.clone()));
             }
@@ -414,12 +407,12 @@ impl TablesView {
 
     fn sqlite(meta: FileMeta, host: Host, db: sqlite::Database) -> Self {
         let (tables, views) = (db.objects.iter().filter(|o| !o.view).count(), db.objects.iter().filter(|o| o.view).count());
-        let mut description = format!("SQLite · {}", plural(tables, "tabella", "tabelle"));
+        let mut description = format!("SQLite · {}", ngettext_n("{n} table", "{n} tables", tables as u64));
         if views > 0 {
-            description.push_str(&format!(" · {}", plural(views, "vista", "viste")));
+            description.push_str(&format!(" · {}", ngettext_n("{n} view", "{n} views", views as u64)));
         }
         let source = Source::Sqlite { objects: db.objects, schema: db.schema, counts: RefCell::default(), read: RefCell::default() };
-        let mut inner = Self::base(meta, host, source, description, Some(("view-grid-symbolic", "Dati", "text-x-generic-symbolic", "Schema")));
+        let mut inner = Self::base(meta, host, source, description, Some(("view-grid-symbolic", &gettext("Data"), "text-x-generic-symbolic", &gettext("Schema"))));
 
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
         list.add_css_class("navigation-sidebar");
@@ -431,7 +424,8 @@ impl TablesView {
             let icon = gtk::Image::from_icon_name(if o.view { "view-reveal-symbolic" } else { "view-grid-symbolic" });
             icon.add_css_class("dim-label");
             if o.view {
-                icon.set_tooltip_text(Some("Vista"));
+                // Translators: an SQL view.
+                icon.set_tooltip_text(Some(&gettext("View")));
             }
             let name = gtk::Label::builder().label(&o.name).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).tooltip_text(&o.name).build();
             let count = gtk::Label::builder().build();
@@ -459,7 +453,7 @@ impl TablesView {
         this.connect_switcher();
 
         if objects.is_empty() {
-            this.show_error("Database vuoto", "Nessuna tabella");
+            this.show_error(&gettext("Empty database"), &gettext("No tables"));
         } else if let Some(row) = list.row_at_index(0) {
             list.select_row(Some(&row));
         }
@@ -496,7 +490,7 @@ impl TablesView {
             return;
         }
         self.set_page("loading");
-        self.0.status.set_label("Lettura…");
+        self.0.status.set_label(&gettext("Reading…"));
         let weak = self.weak();
         glib::spawn_future_local(async move {
             let result = gio::spawn_blocking(read).await;
@@ -511,8 +505,8 @@ impl TablesView {
                     this.display(&t);
                     this.0.grid.set_table(t);
                 }
-                Ok(Err(e)) => this.show_error("Impossibile leggere", &e.to_string()),
-                Err(_) => this.show_error("Impossibile leggere", "lettura andata in panico"),
+                Ok(Err(e)) => this.show_error(&gettext("Cannot read"), &e.to_string()),
+                Err(_) => this.show_error(&gettext("Cannot read"), "the reader panicked"),
             }
         });
     }
@@ -522,7 +516,11 @@ impl TablesView {
         let mut status = size_text(t);
         if let Source::Sqlite { counts, .. } = &self.0.source {
             if let (true, Some(n)) = (t.truncated, counts.borrow().get(&self.0.current.get())) {
-                status = format!("prime {} di {} × {}", plural(t.rows(), "riga", "righe"), grouped(*n as usize), plural(t.columns.len(), "colonna", "colonne"));
+                // Translators: as in "first 100,000 rows of 2,500,000 × 3 columns".
+                status = gettext_f(
+                    "first {rows} of {total} × {columns}",
+                    &[("rows", &rows_text(t.rows())), ("total", &grouped(*n)), ("columns", &columns_text(t.columns.len()))],
+                );
             }
         }
         self.0.status.set_label(&status);
@@ -565,7 +563,7 @@ impl TablesView {
                 let Source::Sqlite { counts, .. } = &this.0.source else { return };
                 counts.borrow_mut().insert(i, n);
                 if let Some(label) = this.0.sidebar.as_ref().and_then(|l| l.row_at_index(i as i32)).and_then(|r| r.child()).and_then(|b| b.last_child()).and_downcast::<gtk::Label>() {
-                    label.set_label(&grouped(n as usize));
+                    label.set_label(&grouped(n));
                 }
                 if this.0.current.get() == i && this.0.page.get() == "grid" {
                     this.display(&this.0.grid.table());
@@ -624,7 +622,7 @@ impl TablesView {
             match result {
                 Ok(Ok((content, truncated))) => {
                     if truncated {
-                        let note = gtk::Label::builder().label(format!("Mostrati i primi {} del file", glib::format_size(crate::render::TEXT_LIMIT))).margin_top(6).margin_bottom(6).build();
+                        let note = gtk::Label::builder().label(gettext_f("Showing the first {size} of the file", &[("size", &glib::format_size(crate::render::TEXT_LIMIT))])).margin_top(6).margin_bottom(6).build();
                         note.add_css_class("caption");
                         note.add_css_class("dim-label");
                         page.append(&note);
@@ -634,7 +632,7 @@ impl TablesView {
                     page.append(&widget);
                     this.0.source_view.replace(Some(view));
                 }
-                _ => page.append(&crate::render::status_widget("Impossibile leggere il file", &this.0.meta.name)),
+                _ => page.append(&crate::render::status_widget(&gettext("Cannot read the file"), &this.0.meta.name)),
             }
             this.0.stack.add_named(&page, Some("text"));
             this.0.stack.set_visible_child_name(if this.text_shown() { "text" } else { this.0.page.get() });

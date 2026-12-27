@@ -11,6 +11,7 @@
 //!   Home           back to the start
 //!   m              mute
 
+use crate::i18n::gettext;
 use super::{LocalBoxFuture, Plugin};
 use crate::registry::Manifest;
 use crate::meta::FileMeta;
@@ -134,7 +135,7 @@ impl View for VideoView {
             parts.push(format!("{w}×{h}"));
         }
         if !self.stream.has_audio() {
-            parts.push("senza audio".into());
+            parts.push(gettext("no sound"));
         }
         (!parts.is_empty()).then(|| parts.join(" · "))
     }

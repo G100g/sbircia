@@ -4,6 +4,7 @@
 //! Exposes the actions `zoom.in`, `zoom.out`, `zoom.fit` and `zoom.original`
 //! on the widget itself, so the window can bind keys to them.
 
+use crate::i18n::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
@@ -95,7 +96,8 @@ impl State {
 
     fn update_label(&self) {
         let text = match self.scale.get() {
-            None => "Adatta".to_string(),
+            // Translators: zoom level when the image fits the window.
+            None => gettext("Fit"),
             Some(s) => format!("{:.0}%", s * 100.0),
         };
         self.label.set_text(&text);
@@ -117,7 +119,7 @@ pub fn image_view(texture: &gdk::Texture) -> gtk::Widget {
         .vexpand(true)
         .build();
 
-    let label = gtk::Label::new(Some("Adatta"));
+    let label = gtk::Label::new(Some(&gettext("Fit")));
     label.set_width_chars(6);
 
     let overlay = gtk::Overlay::new();
@@ -163,15 +165,15 @@ fn controls(label: &gtk::Label) -> gtk::Revealer {
     let level = gtk::Button::builder()
         .child(label)
         .action_name("zoom.toggle")
-        .tooltip_text("Adatta alla finestra / dimensione reale (0, 1, doppio clic)")
+        .tooltip_text(gettext("Fit to window / actual size (0, 1, double click)"))
         .build();
     level.add_css_class("osd");
     level.add_css_class("pill");
 
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    bar.append(&round("zoom-out-symbolic", "zoom.out", "Riduci (−, Ctrl+rotella)"));
+    bar.append(&round("zoom-out-symbolic", "zoom.out", &gettext("Zoom out (−, Ctrl+wheel)")));
     bar.append(&level);
-    bar.append(&round("zoom-in-symbolic", "zoom.in", "Ingrandisci (+, Ctrl+rotella)"));
+    bar.append(&round("zoom-in-symbolic", "zoom.in", &gettext("Zoom in (+, Ctrl+wheel)")));
 
     gtk::Revealer::builder()
         .child(&bar)

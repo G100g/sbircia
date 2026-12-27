@@ -14,6 +14,7 @@
 mod gl;
 mod load;
 
+use crate::i18n::{decimal, gettext, gettext_f, grouped, ngettext_n};
 use super::{LocalBoxFuture, Plugin};
 use crate::meta::FileMeta;
 use crate::registry::Manifest;
@@ -341,8 +342,8 @@ fn show_fallback(state: &State, error: &str) {
     eprintln!("sbircia: model3d: OpenGL not available: {error}");
     let page = adw::StatusPage::builder()
         .icon_name("view-3d-symbolic")
-        .title("Anteprima 3D non disponibile")
-        .description(format!("OpenGL non funziona su questo sistema.\n{}", summary(&state.model)))
+        .title(gettext("3D preview not available"))
+        .description(format!("{}\n{}", gettext("OpenGL does not work on this system."), summary(&state.model)))
         .build();
     state.stack.add_named(&page, Some("fallback"));
     state.stack.set_visible_child_name("fallback");
@@ -350,7 +351,7 @@ fn show_fallback(state: &State, error: &str) {
 
 /// Mouse hints at the bottom, fading out after a few seconds.
 fn hints() -> gtk::Widget {
-    let label = gtk::Label::new(Some("Trascina per ruotare · Shift+trascina per spostare · rotella per avvicinare · doppio clic per ripristinare"));
+    let label = gtk::Label::new(Some(&gettext("Drag to rotate · Shift+drag to move · scroll to zoom · double click to reset")));
     label.add_css_class("caption");
     label.set_wrap(true);
     label.set_justify(gtk::Justification::Center);
@@ -414,9 +415,9 @@ impl View for Model3dView {
 // ---------------------------------------------------------------------------------------
 // Numbers
 
-/// "120 × 80 × 45 mm · 12.345 triangoli"
+/// "120 × 80 × 45 mm · 12,345 triangles"
 fn summary(m: &Model) -> String {
-    format!("{} · {} triangoli", dimensions(m), group(m.stats.triangles))
+    format!("{} · {}", dimensions(m), ngettext_n("{n} triangle", "{n} triangles", m.stats.triangles as u64))
 }
 
 fn dimensions(m: &Model) -> String {
@@ -426,63 +427,54 @@ fn dimensions(m: &Model) -> String {
     let (div, unit) = if largest >= 10_000.0 { (1000.0, "m") } else { (1.0, "mm") };
     let fmt = |v: f64| {
         let v = v / div;
-        if v >= 100.0 { format!("{v:.0}") } else if v >= 10.0 { format!("{v:.1}") } else { format!("{v:.2}") }
+        decimal(v, if v >= 100.0 { 0 } else if v >= 10.0 { 1 } else { 2 })
     };
     format!("{} × {} × {} {unit}", fmt(size[0]), fmt(size[1]), fmt(size[2]))
 }
 
-/// 1234567 → "1.234.567"
-fn group(n: usize) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push('.');
-        }
-        out.push(c);
-    }
-    out
-}
-
-fn properties(m: &Model) -> Vec<(&'static str, String, bool)> {
+fn properties(m: &Model) -> Vec<(String, String, bool)> {
     let s = &m.stats;
     let mm = m.mm_per_unit.unwrap_or(1.0);
-    let mut rows: Vec<(&'static str, String, bool)> = vec![("Formato", m.format.to_string(), false)];
+    let mut rows: Vec<(String, String, bool)> = vec![(gettext("Format"), m.format.clone(), false)];
     let mut dims = format!("{}  (X × Y × Z)", dimensions(m));
     if m.mm_per_unit.is_none() {
-        dims.push_str("\nil formato non indica l'unità: mm presunti");
+        dims.push('\n');
+        dims.push_str(&gettext("the format does not say the unit: mm assumed"));
     }
-    rows.push(("Dimensioni", dims, false));
+    rows.push((gettext("Dimensions"), dims, false));
     let volume_cm3 = s.volume * mm.powi(3) / 1000.0;
     if s.closed() {
-        rows.push(("Volume", format!("{volume_cm3:.2} cm³"), false));
+        rows.push((gettext("Volume"), format!("{} cm³", decimal(volume_cm3, 2)), false));
     } else {
-        rows.push(("Volume", format!("{volume_cm3:.2} cm³ (inattendibile: mesh aperta)"), false));
+        rows.push((gettext("Volume"), gettext_f("{volume} cm³ (unreliable: open mesh)", &[("volume", &decimal(volume_cm3, 2))]), false));
     }
-    rows.push(("Superficie", format!("{:.2} cm²", s.area * mm * mm / 100.0), false));
-    rows.push(("Triangoli", group(s.triangles), false));
-    rows.push(("Vertici", group(s.vertices), false));
+    rows.push((gettext("Surface"), format!("{} cm²", decimal(s.area * mm * mm / 100.0, 2)), false));
+    rows.push((gettext("Triangles"), grouped(s.triangles as u64), false));
+    rows.push((gettext("Vertices"), grouped(s.vertices as u64), false));
     if m.objects > 1 {
-        rows.push(("Oggetti", m.objects.to_string(), false));
+        rows.push((gettext("Objects"), m.objects.to_string(), false));
     }
     let (mesh, warn) = if !s.checked {
-        ("non controllata (troppo grande)".to_string(), false)
+        (gettext("not checked (too large)"), false)
     } else if s.closed() {
-        ("chiusa (stampabile)".to_string(), false)
+        // Translators: a mesh without holes, which a 3D printer can print.
+        (gettext("closed (printable)"), false)
     } else {
         let mut problems = Vec::new();
         if s.open_edges > 0 {
-            problems.push(format!("{} bordi liberi (buchi)", group(s.open_edges)));
+            problems.push(ngettext_n("{n} free edge (holes)", "{n} free edges (holes)", s.open_edges as u64));
         }
         if s.nonmanifold_edges > 0 {
-            problems.push(format!("{} bordi non-manifold", group(s.nonmanifold_edges)));
+            problems.push(ngettext_n("{n} non-manifold edge", "{n} non-manifold edges", s.nonmanifold_edges as u64));
         }
-        (format!("aperta: {}", problems.join(", ")), true)
+        // Translators: a mesh with holes; {problems} lists them.
+        (gettext_f("open: {problems}", &[("problems", &problems.join(", "))]), true)
     };
-    rows.push(("Mesh", mesh, warn));
-    rows.push(("Asse verticale", match m.up { Up::Y => "Y (tasto u per cambiare)".into(), Up::Z => "Z (tasto u per cambiare)".into() }, false));
+    rows.push((gettext("Mesh"), mesh, warn));
+    let axis = match m.up { Up::Y => "Y", Up::Z => "Z" };
+    rows.push((gettext("Vertical axis"), gettext_f("{axis} (key u to change)", &[("axis", axis)]), false));
     for (label, value) in &m.extra {
-        rows.push((label, value.clone(), false));
+        rows.push((label.clone(), value.clone(), false));
     }
     rows
 }
@@ -490,7 +482,7 @@ fn properties(m: &Model) -> Vec<(&'static str, String, bool)> {
 fn properties_button(m: &Model) -> gtk::MenuButton {
     let grid = gtk::Grid::builder().row_spacing(4).column_spacing(12).build();
     for (row, (label, value, warn)) in properties(m).into_iter().enumerate() {
-        let key = gtk::Label::builder().label(label).xalign(1.0).yalign(0.0).build();
+        let key = gtk::Label::builder().label(&label).xalign(1.0).yalign(0.0).build();
         key.add_css_class("dim-label");
         let val = gtk::Label::builder()
             .label(&value)
@@ -515,7 +507,7 @@ fn properties_button(m: &Model) -> gtk::MenuButton {
     let popover = gtk::Popover::builder().child(&scroll).build();
     gtk::MenuButton::builder()
         .icon_name("help-about-symbolic")
-        .tooltip_text("Informazioni sul modello")
+        .tooltip_text(gettext("About this model"))
         .popover(&popover)
         .build()
 }
@@ -523,14 +515,6 @@ fn properties_button(m: &Model) -> gtk::MenuButton {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn grouping() {
-        assert_eq!(group(0), "0");
-        assert_eq!(group(999), "999");
-        assert_eq!(group(1000), "1.000");
-        assert_eq!(group(1234567), "1.234.567");
-    }
 
     #[test]
     fn camera_home_sees_the_sphere() {

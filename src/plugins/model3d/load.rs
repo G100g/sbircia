@@ -3,6 +3,7 @@
 //! Everything here runs in a worker thread and returns plain data (`Model`).
 //! Coordinates are kept in the file's own axes and units; the view decides which way is up.
 
+use crate::i18n::{gettext, ngettext_f};
 use super::super::archive::libarchive;
 use anyhow::{anyhow, bail, Context};
 use glam::{Mat4, Vec3};
@@ -67,14 +68,14 @@ pub struct Model {
     pub positions: Vec<[f32; 3]>,
     pub indices: Vec<u32>,
     pub parts: Vec<Part>,
-    pub format: &'static str,
+    pub format: String,
     pub up: Up,
     /// Millimetres per unit; None when the format has no unit (STL, OBJ, PLY).
     pub mm_per_unit: Option<f64>,
     pub objects: usize,
     pub stats: Stats,
     /// Format-specific facts for the properties popover (generator, title…).
-    pub extra: Vec<(&'static str, String)>,
+    pub extra: Vec<(String, String)>,
 }
 
 /// Load `path`; `ext` (lowercase, no dot) picks the parser.
@@ -136,7 +137,7 @@ impl Builder {
         Ok(())
     }
 
-    fn finish(self, format: &'static str, up: Up, mm_per_unit: Option<f64>, extra: Vec<(&'static str, String)>) -> Model {
+    fn finish(self, format: String, up: Up, mm_per_unit: Option<f64>, extra: Vec<(String, String)>) -> Model {
         Model {
             positions: self.positions,
             indices: self.indices,
@@ -165,7 +166,7 @@ fn load_stl(path: &Path) -> anyhow::Result<Model> {
     let triangles = mesh.faces.iter().map(|f| f.vertices.map(|i| i as u32));
     let mut b = Builder::default();
     b.add(&positions, triangles, Mat4::IDENTITY, DEFAULT_COLOR)?;
-    Ok(b.finish(if ascii { "STL (ASCII)" } else { "STL (binario)" }, Up::Z, None, Vec::new()))
+    Ok(b.finish(if ascii { "STL (ASCII)".into() } else { gettext("STL (binary)") }, Up::Z, None, Vec::new()))
 }
 
 // ---------------------------------------------------------------------------------------
@@ -191,9 +192,9 @@ fn load_obj(path: &Path) -> anyhow::Result<Model> {
     }
     let mut extra = Vec::new();
     if !materials.is_empty() {
-        extra.push(("Materiali", materials.len().to_string()));
+        extra.push((gettext("Materials"), materials.len().to_string()));
     }
-    Ok(b.finish("OBJ", Up::Y, None, extra))
+    Ok(b.finish("OBJ".into(), Up::Y, None, extra))
 }
 
 // ---------------------------------------------------------------------------------------
@@ -257,17 +258,18 @@ fn load_gltf(path: &Path) -> anyhow::Result<Model> {
 
     let mut extra = Vec::new();
     if let Some(generator) = &doc.as_json().asset.generator {
-        extra.push(("Creato con", generator.clone()));
+        extra.push((gettext("Created with"), generator.clone()));
     }
-    extra.push(("Materiali", doc.materials().count().to_string()));
+    extra.push((gettext("Materials"), doc.materials().count().to_string()));
     let animations = doc.animations().count();
     if animations > 0 {
-        extra.push(("Animazioni", animations.to_string()));
+        extra.push((gettext("Animations"), animations.to_string()));
     }
     if skipped > 0 {
-        extra.push(("Non mostrate", format!("{skipped} primitive non a triangoli")));
+        // Translators: parts of a glTF model that are not made of triangles (points, lines).
+        extra.push((gettext("Not shown"), ngettext_f("{n} primitive without triangles", "{n} primitives without triangles", skipped as u32, &[("n", &skipped.to_string())])));
     }
-    let format = if gltf.blob.is_some() { "glTF binario (GLB)" } else { "glTF" };
+    let format = if gltf.blob.is_some() { gettext("binary glTF (GLB)") } else { "glTF".into() };
     // glTF is in metres by specification.
     Ok(b.finish(format, Up::Y, Some(1000.0), extra))
 }
@@ -515,7 +517,7 @@ fn load_ply(path: &Path) -> anyhow::Result<Model> {
     }
     let mut b = Builder::default();
     b.add(&positions, triangles, Mat4::IDENTITY, DEFAULT_COLOR)?;
-    let name = if reader.format == PlyFormat::Ascii { "PLY (ASCII)" } else { "PLY (binario)" };
+    let name = if reader.format == PlyFormat::Ascii { "PLY (ASCII)".into() } else { gettext("PLY (binary)") };
     Ok(b.finish(name, Up::Z, None, Vec::new()))
 }
 
@@ -586,20 +588,22 @@ fn load_3mf(path: &Path) -> anyhow::Result<Model> {
     };
     let mut extra = Vec::new();
     for (key, label) in [
-        ("Title", "Titolo"),
-        ("Designer", "Autore"),
-        ("Description", "Descrizione"),
-        ("Copyright", "Copyright"),
-        ("LicenseTerms", "Licenza"),
-        ("Application", "Creato con"),
-        ("CreationDate", "Creato il"),
+        ("Title", gettext("Title")),
+        // Translators: who designed the 3D model.
+        ("Designer", gettext("Designer")),
+        ("Description", gettext("Description")),
+        ("Copyright", gettext("Copyright")),
+        ("LicenseTerms", gettext("Licence")),
+        ("Application", gettext("Created with")),
+        ("CreationDate", gettext("Created")),
     ] {
         if let Some((_, v)) = root_file.metadata.iter().find(|(k, v)| k.eq_ignore_ascii_case(key) && !v.trim().is_empty()) {
-            extra.push((label, v.trim().to_string()));
+            extra.push((label.clone(), v.trim().to_string()));
         }
     }
-    extra.push(("Elementi sul piatto", items.to_string()));
-    let mut model = b.finish("3MF", Up::Z, Some(mm), extra);
+    // Translators: the objects placed on the build plate of a 3D printer.
+    extra.push((gettext("Items on the plate"), items.to_string()));
+    let mut model = b.finish("3MF".into(), Up::Z, Some(mm), extra);
     model.objects = items.max(1);
     Ok(model)
 }

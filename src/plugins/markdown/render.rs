@@ -2,6 +2,7 @@
 //! tags; code blocks, tables, images and rules are child anchors that the view fills with
 //! widgets.
 
+use crate::i18n::gettext;
 use gtk::prelude::*;
 use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, MetadataBlockKind, Options, Parser, Tag, TagEnd};
 use std::cell::RefCell;
@@ -377,15 +378,16 @@ impl Renderer<'_> {
                 self.newline();
                 self.quotes += 1;
                 if let Some(kind) = kind {
-                    let (name, label) = match kind {
-                        BlockQuoteKind::Note => ("note", "ⓘ Nota"),
-                        BlockQuoteKind::Tip => ("tip", "💡 Suggerimento"),
-                        BlockQuoteKind::Important => ("important", "❗ Importante"),
-                        BlockQuoteKind::Warning => ("warning", "⚠ Attenzione"),
-                        BlockQuoteKind::Caution => ("caution", "⛔ Pericolo"),
+                    // GitHub alerts: > [!NOTE], > [!TIP]…
+                    let (name, icon, label) = match kind {
+                        BlockQuoteKind::Note => ("note", "ⓘ", gettext("Note")),
+                        BlockQuoteKind::Tip => ("tip", "💡", gettext("Tip")),
+                        BlockQuoteKind::Important => ("important", "❗", gettext("Important")),
+                        BlockQuoteKind::Warning => ("warning", "⚠", gettext("Warning")),
+                        BlockQuoteKind::Caution => ("caution", "⛔", gettext("Caution")),
                     };
                     let start = self.block_start();
-                    self.insert(label, &[&format!("alert-{name}")]);
+                    self.insert(&format!("{icon} {label}"), &[&format!("alert-{name}")]);
                     self.insert("\n", &[]);
                     self.space(start, "li");
                 }

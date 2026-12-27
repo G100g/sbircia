@@ -24,5 +24,6 @@
 - [How a previewer is chosen](previewers.md)
 - [Writing a script](scripts.md)
 - [Writing a plugin](plugins.md)
+- [Translating](translating.md)
 - [Architecture](architecture.md)
 - [Roadmap](roadmap.md)

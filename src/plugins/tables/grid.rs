@@ -6,6 +6,7 @@
 //! separated, as a spreadsheet pastes it), right click opens the copy menu. Arrows move the
 //! selected cell, Escape clears it.
 
+use crate::i18n::gettext;
 use super::table::Table;
 use crate::view::{Host, KeyResult};
 use adw::prelude::*;
@@ -243,14 +244,14 @@ impl Grid {
         let Some((r, c)) = self.0.selected.get() else { return };
         let text = self.0.table.borrow().cell(r as usize, c as usize).unwrap_or_default().to_string();
         self.0.widget.clipboard().set_text(&text);
-        self.0.host.notify("Valore copiato");
+        self.0.host.notify(&gettext("Value copied"));
     }
 
     fn copy_row(&self) {
         let Some((r, _)) = self.0.selected.get() else { return };
         let text = self.0.table.borrow().row_text(r as usize);
         self.0.widget.clipboard().set_text(&text);
-        self.0.host.notify("Riga copiata");
+        self.0.host.notify(&gettext("Row copied"));
     }
 
     fn setup_actions(&self) {
@@ -273,8 +274,8 @@ impl Grid {
 
     fn menu(&self, widget: &gtk::Widget, x: f64, y: f64) {
         let menu = gio::Menu::new();
-        menu.append(Some("Copia valore"), Some("grid.copy-cell"));
-        menu.append(Some("Copia riga"), Some("grid.copy-row"));
+        menu.append(Some(&gettext("Copy value")), Some("grid.copy-cell"));
+        menu.append(Some(&gettext("Copy row")), Some("grid.copy-row"));
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_parent(widget);
         popover.set_has_arrow(false);

@@ -43,6 +43,8 @@ pub trait View {
     open…). Leave Space and the plain arrows to the window.
 - **`unload`** is called when the view leaves the window: another file is selected, or the
   window is closed. A video must stop there.
+- **Strings the user reads** go through gettext, in English: `gettext("Copy value")`. See
+  [Translating](translating.md).
 - **Do not take the keyboard focus** when the view is created: the arrows belong to Nautilus
   until the user clicks inside the view.
 
