@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sbircia 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/G100g/sbircia/issues\n"
-"POT-Creation-Date: 2026-12-27 09:42+0100\n"
+"POT-Creation-Date: 2026-12-29 10:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,12 +18,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/main.rs:35
+#: src/main.rs:38
 msgid ""
 "Usage: sbircia [FILE]\n"
-"       sbircia --list   the plugins and scripts found\n"
+"       sbircia --enable    use sbircia as Nautilus' previewer (for your "
+"user)\n"
+"       sbircia --disable   go back to the system previewer (Sushi)\n"
+"       sbircia --list      the plugins and scripts found\n"
+"       sbircia --version\n"
 "\n"
 "Without arguments it runs as the D-Bus service for Nautilus."
+msgstr ""
+
+#: src/main.rs:53
+#, rust-format
+msgid ""
+"sbircia ({path}) is now Nautilus' previewer: select a file and press the "
+"space bar."
+msgstr ""
+
+#: src/main.rs:68
+msgid "Nautilus uses the system previewer again."
 msgstr ""
 
 #: src/plugins/archive/mod.rs:235
