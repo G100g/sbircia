@@ -210,6 +210,12 @@ mod tests {
         let zip = meta("application/zip", "zip");
         let loose = Manifest::new("a", &["application/zip"], &[], 50);
         let exact = Manifest::new("a", &["application/zip"], &[], 50).exact_types();
+        // Parent types come from the system's shared-mime-info database; minimal build
+        // containers (Fedora's, Copr's) may not have it complete.
+        if !gio::content_type_is_a("application/vnd.oasis.opendocument.text", "application/zip") {
+            eprintln!("skipped: this system's MIME database does not make ODT a subtype of zip");
+            return;
+        }
         assert!(loose.accepts(&odt), "ODT is a subtype of zip in shared-mime-info");
         assert!(!exact.accepts(&odt));
         assert!(exact.accepts(&zip));
