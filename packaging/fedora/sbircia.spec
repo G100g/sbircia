@@ -60,5 +60,5 @@ cargo test --frozen --offline --release
 %{_metainfodir}/io.github.g100g.Sbircia.metainfo.xml
 
 %changelog
-* Fri Jan 01 2027 Giorgio Aquino <G100g@users.noreply.github.com> - 0.1.0-1
+* Fri Jan 01 2027 Giorgio Aquino <sbircia@aquino.dev> - 0.1.0-1
 - First release

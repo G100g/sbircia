@@ -55,7 +55,7 @@ strip = true
 # `cargo deb --no-build` packages the files staged by
 # `./install.sh --prefix /usr --destdir target/stage` (see docs/src/releasing.md).
 [package.metadata.deb]
-maintainer = "Giorgio Aquino <G100g@users.noreply.github.com>"
+maintainer = "Giorgio Aquino <sbircia@aquino.dev>"
 copyright = "Giorgio Aquino"
 section = "gnome"
 priority = "optional"
