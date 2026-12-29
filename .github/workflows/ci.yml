@@ -41,7 +41,8 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates git build-essential \
             pkg-config cargo rustc gettext libgtk-4-dev libadwaita-1-dev \
             libgtksourceview-5-dev libpoppler-glib-dev libgstreamer1.0-dev \
-            libgstreamer-plugins-base1.0-dev libarchive-dev libsqlite3-dev
+            libgstreamer-plugins-base1.0-dev libarchive-dev libsqlite3-dev \
+            libarchive-tools shared-mime-info
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked

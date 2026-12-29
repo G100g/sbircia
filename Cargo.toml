@@ -9,6 +9,8 @@ repository = "https://github.com/G100g/sbircia"
 readme = "README.md"
 # poppler-rs, rusqlite and calamine need it
 rust-version = "1.92"
+# Dependency updates pick versions that build with rust-version (Ubuntu LTS rustc).
+resolver = "3"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }

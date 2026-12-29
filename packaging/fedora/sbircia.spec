@@ -22,6 +22,9 @@ BuildRequires:  pkgconfig(gstreamer-1.0)
 BuildRequires:  pkgconfig(gstreamer-app-1.0)
 BuildRequires:  pkgconfig(libarchive)
 BuildRequires:  pkgconfig(sqlite3)
+# For %check: the archive tests create a tarball, the MIME tests read shared-mime-info.
+BuildRequires:  bsdtar
+BuildRequires:  shared-mime-info
 
 Requires:       gstreamer1-plugins-good
 Recommends:     nautilus
