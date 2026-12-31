@@ -43,7 +43,7 @@ impl Plugin for MarkdownPlugin {
             }
             let path = meta.path.clone();
             let bytes = gio::spawn_blocking(move || std::fs::read(path)).await.map_err(|_| anyhow::anyhow!("the reader panicked"))??;
-            let source = String::from_utf8_lossy(&bytes).into_owned();
+            let (source, _) = crate::render::decode(bytes);
             Ok(Box::new(MarkdownView::new(meta, host, source)) as Box<dyn View>)
         })
     }

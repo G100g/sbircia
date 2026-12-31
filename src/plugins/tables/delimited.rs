@@ -20,7 +20,7 @@ pub struct Csv {
 
 pub fn read(path: &Path, tab_first: bool) -> anyhow::Result<Csv> {
     let bytes = std::fs::read(path)?;
-    let (text, encoding) = decode(bytes);
+    let (text, encoding) = crate::render::decode(bytes);
     let delimiter = sniff(&text, tab_first);
 
     let mut reader = csv::ReaderBuilder::new().delimiter(delimiter).has_headers(false).flexible(true).from_reader(text.as_bytes());
@@ -51,34 +51,6 @@ pub fn read(path: &Path, tab_first: bool) -> anyhow::Result<Csv> {
     // Data rows are numbered from 1, header or not.
     table.first_row_number = 1;
     Ok(Csv { table, delimiter, encoding })
-}
-
-/// UTF-8 (with or without BOM), UTF-16 with BOM, else Windows-1252.
-fn decode(bytes: Vec<u8>) -> (String, &'static str) {
-    if bytes.starts_with(b"\xFF\xFE") || bytes.starts_with(b"\xFE\xFF") {
-        return (decode_as(&bytes, "UTF-16"), "UTF-16");
-    }
-    if bytes.starts_with(b"\xEF\xBB\xBF") {
-        return (decode_as(&bytes, "UTF-8"), "UTF-8");
-    }
-    match String::from_utf8(bytes) {
-        Ok(s) => (s, "UTF-8"),
-        Err(e) => (crate::plugins::cp1252(e.as_bytes()), "Windows-1252"),
-    }
-}
-
-/// Bytes in an encoding `decode` found (the start of the file, for the text view: a cut
-/// character at the end is only replaced).
-pub fn decode_as(bytes: &[u8], encoding: &str) -> String {
-    match encoding {
-        "UTF-16" => {
-            let le = bytes.starts_with(b"\xFF\xFE");
-            let units = bytes.get(2..).unwrap_or_default().as_chunks::<2>().0.iter().map(|&p| if le { u16::from_le_bytes(p) } else { u16::from_be_bytes(p) });
-            char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
-        }
-        "Windows-1252" => crate::plugins::cp1252(bytes),
-        _ => String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)).into_owned(),
-    }
 }
 
 /// The candidate that splits the first lines into the same number (> 1) of fields most
@@ -143,10 +115,4 @@ mod tests {
         assert_eq!(sniff("solo\nuna\ncolonna\n", true), b'\t');
     }
 
-    #[test]
-    fn encodings() {
-        assert_eq!(decode(b"\xEF\xBB\xBFa;b".to_vec()), ("a;b".into(), "UTF-8"));
-        assert_eq!(decode(b"caff\xE8".to_vec()), ("caffè".into(), "Windows-1252"));
-        assert_eq!(decode(b"\xFF\xFEa\0;\0b\0".to_vec()), ("a;b".into(), "UTF-16"));
-    }
 }

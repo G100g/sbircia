@@ -612,7 +612,7 @@ impl TablesView {
                 use std::io::Read;
                 let mut bytes = Vec::new();
                 std::fs::File::open(&path)?.take(crate::render::TEXT_LIMIT).read_to_end(&mut bytes)?;
-                let text = delimited::decode_as(&bytes, encoding);
+                let text = crate::render::decode_as(&bytes, encoding);
                 let truncated = std::fs::metadata(&path).is_ok_and(|m| m.len() > crate::render::TEXT_LIMIT);
                 Ok((text, truncated))
             })

@@ -146,10 +146,53 @@ fn thumbnail_widget(texture: &gdk::Texture, meta: &FileMeta) -> gtk::Widget {
     column.upcast()
 }
 
+/// The first `TEXT_LIMIT` bytes of a text file, decoded with `decode`.
 pub fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     let mut buf = Vec::new();
     std::fs::File::open(path)?.take(TEXT_LIMIT).read_to_end(&mut buf)?;
-    Ok(String::from_utf8_lossy(&buf).into_owned())
+    Ok(decode(trim_cut_char(buf, TEXT_LIMIT)).0)
+}
+
+/// Drops a UTF-8 character cut at the end of a read of `limit` bytes, so that it does not make
+/// the text look like another encoding.
+fn trim_cut_char(mut buf: Vec<u8>, limit: u64) -> Vec<u8> {
+    if buf.len() as u64 == limit {
+        if let Err(e) = std::str::from_utf8(&buf) {
+            if e.error_len().is_none() {
+                buf.truncate(e.valid_up_to());
+            }
+        }
+    }
+    buf
+}
+
+/// Text from a file of unknown encoding: UTF-16 with a BOM, UTF-8 (with or without BOM), else
+/// Windows-1252, the usual encoding of old Western files (and a superset of Latin-1). Returns
+/// the encoding too.
+pub fn decode(bytes: Vec<u8>) -> (String, &'static str) {
+    if bytes.starts_with(b"\xFF\xFE") || bytes.starts_with(b"\xFE\xFF") {
+        return (decode_as(&bytes, "UTF-16"), "UTF-16");
+    }
+    match std::str::from_utf8(&bytes) {
+        Ok(_) => (decode_as(&bytes, "UTF-8"), "UTF-8"),
+        Err(_) => (decode_as(&bytes, "Windows-1252"), "Windows-1252"),
+    }
+}
+
+/// Bytes in an encoding `decode` found (the start of the file, for the text view: a cut
+/// character at the end is only replaced). NUL bytes become "␀": GTK takes no NUL inside a
+/// string.
+pub fn decode_as(bytes: &[u8], encoding: &str) -> String {
+    let text: String = match encoding {
+        "UTF-16" => {
+            let le = bytes.starts_with(b"\xFF\xFE");
+            let units = bytes.get(2..).unwrap_or_default().as_chunks::<2>().0.iter().map(|&p| if le { u16::from_le_bytes(p) } else { u16::from_be_bytes(p) });
+            char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+        }
+        "Windows-1252" => crate::plugins::cp1252(bytes),
+        _ => String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)).into_owned(),
+    };
+    if text.contains('\0') { text.replace('\0', "\u{2400}") } else { text }
 }
 
 pub fn view_for_preview(preview: Preview, meta: &FileMeta) -> Box<dyn View> {
@@ -227,4 +270,23 @@ pub fn status_widget(title: &str, description: &str) -> gtk::Widget {
         .description(glib::markup_escape_text(description).as_str())
         .build()
         .upcast()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encodings() {
+        assert_eq!(decode(b"\xEF\xBB\xBFa;b".to_vec()), ("a;b".into(), "UTF-8"));
+        assert_eq!(decode(b"caff\xE8".to_vec()), ("caffè".into(), "Windows-1252"));
+        assert_eq!(decode(b"\x93quoted\x94 \x80".to_vec()), ("“quoted” €".into(), "Windows-1252"));
+        assert_eq!(decode(b"\xFF\xFEa\0;\0b\0".to_vec()), ("a;b".into(), "UTF-16"));
+        // A UTF-8 character cut by the read limit does not make the whole text Windows-1252.
+        let cut = "città".as_bytes()[..5].to_vec();
+        assert_eq!(decode(trim_cut_char(cut.clone(), 5)), ("citt".into(), "UTF-8"));
+        assert_eq!(decode(trim_cut_char(cut, 100)).1, "Windows-1252");
+        // GTK takes no NUL inside a string.
+        assert_eq!(decode(b"a\0b".to_vec()), ("a\u{2400}b".into(), "UTF-8"));
+    }
 }
