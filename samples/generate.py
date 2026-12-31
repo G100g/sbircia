@@ -65,9 +65,50 @@ def run(*cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, **kw)
 
 
+def archive(dest, fmt, base, names, *flags):
+    """An archive of `names` (files or folders under `base`) made by bsdtar from an mtree list
+    with fixed times and modes, so that the file's ctime, which cannot be set, does not get in:
+    the same input gives the same archive."""
+    lines = ["#mtree"]
+
+    def esc(path):
+        return "".join(c if c.isascii() and c.isalnum() or c in "-_./" else "".join(f"\\{b:03o}" for b in c.encode()) for c in path)
+
+    for name in names:
+        top = Path(base) / name
+        for p in [top] + sorted(top.rglob("*")) if top.is_dir() else [top]:
+            rel = p.relative_to(base).as_posix()
+            if p.is_dir():
+                lines.append(f"./{esc(rel)} type=dir mode=0755 uid=0 gid=0 time={EPOCH_UNIX}.0")
+            else:
+                lines.append(f"./{esc(rel)} type=file mode=0644 uid=0 gid=0 time={EPOCH_UNIX}.0 contents={esc(str(p))}")
+    with tempfile.NamedTemporaryFile("w", suffix=".mtree", delete=False) as spec:
+        spec.write("\n".join(lines) + "\n")
+    try:
+        run("bsdtar", "-c", "--format", fmt, *flags, "-f", dest, f"@{spec.name}")
+    finally:
+        os.unlink(spec.name)
+
+
+def zip_tree(dest, base, name):
+    """A ZIP of the folder `base/name`, with fixed timestamps."""
+    top = Path(base) / name
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in [top] + sorted(top.rglob("*")):
+            rel = p.relative_to(base).as_posix()
+            if p.is_dir():
+                z.writestr(zipfile.ZipInfo(rel + "/", EPOCH), b"")
+            else:
+                info = zipfile.ZipInfo(rel, EPOCH)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, p.read_bytes())
+
+
 def ffmpeg(*args):
     os.environ.setdefault("SVT_LOG", "1")  # SVT-AV1 is chatty on stderr
-    run("ffmpeg", "-y", "-loglevel", "error", *args)
+    # bitexact: no encoder versions and no random stream serials, so the output is reproducible.
+    *opts, dest = args
+    run("ffmpeg", "-y", "-loglevel", "error", *opts, "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", dest)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -385,6 +426,7 @@ def gen_tables():
     write("tables/ragged.csv", "a,b,c\n1,2\n3,4,5,6\n7\n", "plugin tables")
     write("tables/utf8-bom.csv", "\ufeff" + csv_text(SALES_HEADER, SALES[:10]), "plugin tables")
     write("tables/empty.csv", "", "plugin tables")
+    write("tables/latin1.csv", csv_text(SALES_HEADER, eu[:15], sep=";").encode("cp1252"), "plugin tables")
     gen_ods()
     gen_xlsx()
     gen_sqlite(out("tables/sales.sqlite", "plugin tables"), SALES)
@@ -621,6 +663,7 @@ def gen_documents():
     pdf_document(out("documents/document.pdf", "plugin pdf"), pages_extra=3)
     pdf_document(out("documents/slides-landscape.pdf", "plugin pdf"), landscape=True)
     surface = cairo.PDFSurface(str(out("documents/one-page.pdf", "plugin pdf")), 420, 595)
+    surface.set_metadata(cairo.PDF_METADATA_CREATE_DATE, "2026-01-15T12:00:00")
     cr = cairo.Context(surface)
     cr.set_source_rgb(0.2, 0.4, 0.8)
     cr.rectangle(40, 40, 340, 515)
@@ -702,8 +745,8 @@ def gen_books():
             p.write_bytes(data)
             os.utime(p, (EPOCH_UNIX, EPOCH_UNIX))
         names = [n for n, _ in pages]
-        run("bsdtar", "-c", "--format", "ustar", "-f", out("books/comic.cbt", "plugin comics"), "-C", tmp, *names)
-        run("bsdtar", "-c", "--format", "7zip", "-f", out("books/comic.cb7", "plugin comics"), "-C", tmp, *names)
+        archive(out("books/comic.cbt", "plugin comics"), "ustar", tmp, names)
+        archive(out("books/comic.cb7", "plugin comics"), "7zip", tmp, names)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -759,7 +802,7 @@ def gen_media():
         ffmpeg("-i", base, "-c:a", "wavpack", *tags, out("audio/tune.wv", "plugin audio"))
         ffmpeg("-i", base, "-c:a", "libmp3lame", "-b:a", "96k", out("audio/no-tags.mp3", "plugin audio"))
         ffmpeg("-f", "lavfi", "-i", "sine=f=220:d=3,volume=0.4", "-ac", "1", "-ar", "22050", out("audio/mono-22khz.wav", "plugin audio"))
-        ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=1:c=pink:a=0.3", "-ac", "2", "-c:a", "pcm_s24le", out("audio/noise-24bit.wav", "plugin audio"))
+        ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=1:c=pink:a=0.3:seed=1", "-ac", "2", "-c:a", "pcm_s24le", out("audio/noise-24bit.wav", "plugin audio"))
         ffmpeg("-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", "2", out("audio/silence.wav", "plugin audio"))
         # Video
         ffmpeg("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=4", "-f", "lavfi", "-i", "sine=f=440:d=4,volume=0.3",
@@ -801,17 +844,17 @@ def gen_archives():
         os.utime(root, (EPOCH_UNIX, EPOCH_UNIX))
 
         def tar(rel, *flags, fmt="ustar"):
-            run("bsdtar", "-c", "--format", fmt, *flags, "-f", out(rel, "plugin archive"), "-C", tmp, "project")
+            archive(out(rel, "plugin archive"), fmt, tmp, ["project"], *flags)
 
-        tar("archives/project.zip", fmt="zip")
+        zip_tree(out("archives/project.zip", "plugin archive"), tmp, "project")
         tar("archives/project.tar")
-        tar("archives/project.tar.gz", "-z")
+        tar("archives/project.tar.gz", "-z", "--options", "gzip:!timestamp")
         tar("archives/project.tar.bz2", "-j")
         tar("archives/project.tar.xz", "-J")
         tar("archives/project.tar.zst", "--zstd")
         tar("archives/project.7z", fmt="7zip")
         tar("archives/project.cpio", fmt="newc")
-        tar("archives/project.iso", fmt="iso9660")
+        tar("archives/project.iso", fmt="iso9660")  # the volume dates still change on every run
         # One file, gzip only (not a tar).
         write("archives/notes.txt.gz", gzip.compress(b"A single gzipped text file.\n" * 20, mtime=0))
         # Many entries.
@@ -819,7 +862,7 @@ def gen_archives():
         many.mkdir()
         for i in range(1500):
             (many / f"file-{i:04d}.txt").write_text(f"{i}\n")
-        run("bsdtar", "-c", "--format", "zip", "-f", out("archives/1500-files.zip", "plugin archive"), "-C", tmp, "many")
+        zip_tree(out("archives/1500-files.zip", "plugin archive"), tmp, "many")
     finally:
         shutil.rmtree(tmp)
 
@@ -929,7 +972,7 @@ def gen_models():
 
 def gen_edge():
     write("edge/text-named.png", "This is text, but the name says PNG.\n")
-    write("edge/png-named.txt", draw_picture(200, 120, "PNG", hue=0.4))
+    write("edge/png-named.txt", draw_picture(200, 120, "PNG", hue=0.4), "built-in text")
     pdf = (OUT / "documents/document.pdf").read_bytes()
     write("edge/truncated.pdf", pdf[: len(pdf) // 3], "file info")  # the plugin fails, the fallback shows
     z = (OUT / "archives/project.zip").read_bytes()
@@ -939,7 +982,7 @@ def gen_edge():
     write("edge/name with spaces & accents è ü.txt", "A file name with spaces and accents.\n", "built-in text")
     write("edge/.hidden-file", "A hidden file.\n", "built-in text")
     write("edge/" + "very-long-name-" * 12 + ".txt", "A very long file name.\n", "built-in text")
-    write("edge/nul-bytes.txt", b"text with\x00NUL bytes\x00inside\n" * 5)
+    write("edge/nul-bytes.txt", b"text with\x00NUL bytes\x00inside\n" * 5, "built-in text")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -972,14 +1015,33 @@ def gen_big():
     (BIG / "8000x6000.png").write_bytes(draw_picture(8000, 6000, "8000 × 6000", "a big image", hue=0.7, seed=11))
 
 
+# bsdtar writes the current time in many places of an ISO image: when the content is the same,
+# the previous image is kept, so regenerating does not change it.
+KEEP_IF_SAME = ["archives/project.iso"]
+
+
+def listing(data):
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(data)
+        f.flush()
+        names = subprocess.run(["bsdtar", "-tvf", f.name], capture_output=True, check=True, text=True).stdout
+        names = [line for line in names.splitlines() if not line.endswith(" .")]  # the root has the current time
+        contents = subprocess.run(["bsdtar", "-xOf", f.name], capture_output=True, check=True).stdout
+    return names, contents
+
+
 def main():
     big = "--big" in sys.argv[1:]
+    previous = {rel: (OUT / rel).read_bytes() for rel in KEEP_IF_SAME if (OUT / rel).exists()}
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir()
     for step in (gen_text, gen_markdown, gen_structured, gen_tables, gen_documents, gen_books, gen_images, gen_media, gen_archives, gen_models, gen_edge):
         print(step.__name__.removeprefix("gen_"))
         step()
+    for rel, old in previous.items():
+        if listing(old) == listing((OUT / rel).read_bytes()):
+            (OUT / rel).write_bytes(old)
     for p in OUT.rglob("*"):
         os.utime(p, (EPOCH_UNIX, EPOCH_UNIX))
     (OUT / "EXPECTED").write_text(

@@ -37,6 +37,8 @@ documents/slides-landscape.pdf	plugin pdf
 edge/.hidden-file	built-in text
 edge/name with spaces & accents è ü.txt	built-in text
 edge/not-really.epub	file info
+edge/nul-bytes.txt	built-in text
+edge/png-named.txt	built-in text
 edge/random.bin	file info
 edge/truncated.pdf	file info
 edge/truncated.zip	file info
@@ -82,6 +84,7 @@ structured/sales.xml	plugin structured
 structured/settings.plist	plugin structured
 structured/walk.gpx	plugin structured
 tables/empty.csv	plugin tables
+tables/latin1.csv	plugin tables
 tables/no-header.csv	plugin tables
 tables/quoted-multiline.csv	plugin tables
 tables/ragged.csv	plugin tables
