@@ -61,3 +61,18 @@ Previews must open instantly, also for big files. The plugins in sbircia follow 
 
 Shared helpers are in `src/render.rs` (the text view with syntax highlighting) and in the
 plugins themselves (`books/` has a small XML reader and an HTML to text converter).
+
+## Checking a change
+
+The `samples/` folder has files of every supported format, several per format, and a gallery
+script that opens them all, light and dark, in a headless compositor:
+
+```sh
+samples/gallery.py            # all samples, then open target/gallery/index.html
+samples/gallery.py markdown   # only the paths that contain "markdown"
+```
+
+It also checks which previewer opened each file, and lists the files that crashed, stayed on
+"Loading…" or fell back to another viewer. When adding a format, add samples for it to
+`samples/generate.py`, with their expected previewer. See
+[samples/README.md](https://github.com/G100g/sbircia/blob/main/samples/README.md).

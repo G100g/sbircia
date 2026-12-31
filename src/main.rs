@@ -11,6 +11,8 @@ mod plugins;
 mod registry;
 mod render;
 mod scripts;
+#[cfg(debug_assertions)]
+mod snapshot;
 mod thumbnail;
 mod view;
 mod window;
@@ -65,6 +67,8 @@ fn main() -> glib::ExitCode {
                     let _ = &keep;
                 });
                 win.show_file(gio::File::for_commandline_arg(path), None, None);
+                #[cfg(debug_assertions)]
+                snapshot::arm(app);
             }
             None => {
                 // Service mode: stay alive with no visible window.

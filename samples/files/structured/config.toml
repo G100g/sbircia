@@ -1,0 +1,17 @@
+# A TOML file
+[package]
+name = "sbircia"
+version = "0.1.0"
+keywords = ["gnome", "previewer"]
+
+[window]
+width = 900
+height = 650
+
+[[plugin]]
+name = "markdown"
+priority = 50
+
+[[plugin]]
+name = "tables"
+priority = 50

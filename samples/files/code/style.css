@@ -1,0 +1,4 @@
+/* A stylesheet. */
+:root { --accent: #3584e4; }
+body { font: 16px/1.5 sans-serif; color: #222; }
+a:hover { color: var(--accent); text-decoration: underline; }
