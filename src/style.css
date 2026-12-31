@@ -1,0 +1,41 @@
+/* The preview window: a dark frame (header bar and border) around the content, which keeps
+ * the normal window colours. Loaded once by src/window.rs. */
+
+window.sbircia {
+  /* The frame. In dark mode the content is already dark: the frame goes darker still. */
+  background-color: #2e2e32;
+}
+
+window.sbircia.dark {
+  background-color: #141416;
+}
+
+/* The header bar sits on the frame: no background of its own, light text and buttons. */
+window.sbircia .top-bar,
+window.sbircia headerbar {
+  --headerbar-bg-color: transparent;
+  --headerbar-backdrop-color: transparent;
+  --headerbar-fg-color: #ffffff;
+  --headerbar-shade-color: transparent;
+}
+
+window.sbircia headerbar {
+  background: none;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+/* The content: the usual window colours, with rounded corners inside the frame. The text colour
+ * is set here too, or plain labels would inherit the header bar's light text. */
+window.sbircia .sbircia-content {
+  background-color: var(--window-bg-color);
+  color: var(--window-fg-color);
+  border-radius: 8px;
+  margin: 0 6px 6px 6px;
+}
+
+/* Fullscreen: no frame, the content takes the whole screen. */
+window.sbircia.fullscreen .sbircia-content {
+  border-radius: 0;
+  margin: 0;
+}
