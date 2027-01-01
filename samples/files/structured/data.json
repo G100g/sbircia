@@ -1,0 +1,122 @@
+{
+  "name": "sbircia",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "gnome",
+    "previewer",
+    "nautilus",
+    "città"
+  ],
+  "sales": [
+    {
+      "date": "2026-01-01",
+      "region": "North",
+      "product": "Caffè espresso",
+      "units": 166,
+      "unit_price": 22.79,
+      "total": 3783.14
+    },
+    {
+      "date": "2026-02-08",
+      "region": "Centre",
+      "product": "Tè verde",
+      "units": 203,
+      "unit_price": 15.9,
+      "total": 3227.7
+    },
+    {
+      "date": "2026-03-15",
+      "region": "South",
+      "product": "Cioccolato fondente 70%",
+      "units": 38,
+      "unit_price": 19.85,
+      "total": 754.3
+    },
+    {
+      "date": "2026-04-22",
+      "region": "Islands",
+      "product": "Grissini",
+      "units": 49,
+      "unit_price": 9.28,
+      "total": 454.72
+    },
+    {
+      "date": "2026-05-01",
+      "region": "North",
+      "product": "Olio d'oliva",
+      "units": 30,
+      "unit_price": 21.91,
+      "total": 657.3
+    },
+    {
+      "date": "2026-06-08",
+      "region": "Centre",
+      "product": "Pâte à tartiner",
+      "units": 110,
+      "unit_price": 1.67,
+      "total": 183.7
+    },
+    {
+      "date": "2026-07-15",
+      "region": "South",
+      "product": "Caffè espresso",
+      "units": 223,
+      "unit_price": 10.5,
+      "total": 2341.5
+    },
+    {
+      "date": "2026-08-22",
+      "region": "Islands",
+      "product": "Tè verde",
+      "units": 124,
+      "unit_price": 2.9,
+      "total": 359.6
+    },
+    {
+      "date": "2026-09-01",
+      "region": "North",
+      "product": "Cioccolato fondente 70%",
+      "units": 218,
+      "unit_price": 2.17,
+      "total": 473.06
+    },
+    {
+      "date": "2026-10-08",
+      "region": "Centre",
+      "product": "Grissini",
+      "units": 290,
+      "unit_price": 3.67,
+      "total": 1064.3
+    },
+    {
+      "date": "2026-11-15",
+      "region": "South",
+      "product": "Olio d'oliva",
+      "units": 115,
+      "unit_price": 15.43,
+      "total": 1774.45
+    },
+    {
+      "date": "2026-12-22",
+      "region": "Islands",
+      "product": "Pâte à tartiner",
+      "units": 299,
+      "unit_price": 22.79,
+      "total": 6814.21
+    }
+  ],
+  "nested": {
+    "a": {
+      "b": {
+        "c": [
+          1,
+          2.5,
+          true,
+          null,
+          "text"
+        ]
+      }
+    }
+  }
+}

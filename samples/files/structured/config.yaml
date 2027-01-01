@@ -1,0 +1,20 @@
+# A YAML configuration
+name: sbircia
+version: 0.1.0
+features:
+  - markdown
+  - tables
+  - audio
+  - 3d models
+window:
+  width: 900
+  height: 650
+  frame: dark
+regions:
+  north: { units: 2839 }
+  centre: { units: 3093 }
+  south: { units: 2995 }
+  islands: { units: 2785 }
+description: |
+  A multi-line
+  string, città.

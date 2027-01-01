@@ -67,6 +67,10 @@ impl PreviewWindow {
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
         let toasts = adw::ToastOverlay::new();
+        // The light content inside the dark frame (src/style.css); children are clipped to its
+        // rounded corners.
+        toasts.add_css_class("sbircia-content");
+        toasts.set_overflow(gtk::Overflow::Hidden);
         toolbar.set_content(Some(&toasts));
 
         let window = adw::Window::builder()
@@ -76,6 +80,8 @@ impl PreviewWindow {
             .content(&toolbar)
             .hide_on_close(true)
             .build();
+        window.add_css_class("sbircia");
+        load_style(&window);
         let host = Host::new(window.clone().upcast(), toasts.clone());
 
         let this = Self(Rc::new(Inner {
@@ -360,4 +366,31 @@ impl PreviewWindow {
         });
         self.0.job.replace(Some(handle));
     }
+}
+
+/// Loads src/style.css for the display, and keeps the window's `dark` class in step with the
+/// system colour scheme (CSS media queries need GTK 4.20, newer than some distributions have).
+fn load_style(window: &adw::Window) {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(include_str!("style.css"));
+    gtk::style_context_add_provider_for_display(
+        &WidgetExt::display(window),
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+    let style = adw::StyleManager::default();
+    let update = {
+        let window = window.downgrade();
+        move |style: &adw::StyleManager| {
+            if let Some(window) = window.upgrade() {
+                if style.is_dark() {
+                    window.add_css_class("dark");
+                } else {
+                    window.remove_css_class("dark");
+                }
+            }
+        }
+    };
+    update(&style);
+    style.connect_dark_notify(update);
 }

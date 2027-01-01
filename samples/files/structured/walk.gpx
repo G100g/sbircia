@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="sbircia samples" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>A walk</name><trkseg>
+      <trkpt lat="45.46000" lon="9.19000"><ele>120</ele></trkpt>
+      <trkpt lat="45.46100" lon="9.19060"><ele>121</ele></trkpt>
+      <trkpt lat="45.46200" lon="9.19117"><ele>122</ele></trkpt>
+      <trkpt lat="45.46300" lon="9.19169"><ele>123</ele></trkpt>
+      <trkpt lat="45.46400" lon="9.19215"><ele>124</ele></trkpt>
+      <trkpt lat="45.46500" lon="9.19252"><ele>125</ele></trkpt>
+      <trkpt lat="45.46600" lon="9.19280"><ele>126</ele></trkpt>
+      <trkpt lat="45.46700" lon="9.19296"><ele>127</ele></trkpt>
+      <trkpt lat="45.46800" lon="9.19300"><ele>128</ele></trkpt>
+      <trkpt lat="45.46900" lon="9.19292"><ele>129</ele></trkpt>
+      <trkpt lat="45.47000" lon="9.19273"><ele>130</ele></trkpt>
+      <trkpt lat="45.47100" lon="9.19243"><ele>131</ele></trkpt>
+      <trkpt lat="45.47200" lon="9.19203"><ele>132</ele></trkpt>
+      <trkpt lat="45.47300" lon="9.19155"><ele>133</ele></trkpt>
+      <trkpt lat="45.47400" lon="9.19100"><ele>134</ele></trkpt>
+      <trkpt lat="45.47500" lon="9.19042"><ele>135</ele></trkpt>
+      <trkpt lat="45.47600" lon="9.18982"><ele>136</ele></trkpt>
+      <trkpt lat="45.47700" lon="9.18923"><ele>137</ele></trkpt>
+      <trkpt lat="45.47800" lon="9.18867"><ele>138</ele></trkpt>
+      <trkpt lat="45.47900" lon="9.18816"><ele>139</ele></trkpt>
+      <trkpt lat="45.48000" lon="9.18773"><ele>140</ele></trkpt>
+      <trkpt lat="45.48100" lon="9.18739"><ele>141</ele></trkpt>
+      <trkpt lat="45.48200" lon="9.18715"><ele>142</ele></trkpt>
+      <trkpt lat="45.48300" lon="9.18702"><ele>143</ele></trkpt>
+      <trkpt lat="45.48400" lon="9.18701"><ele>144</ele></trkpt>
+      <trkpt lat="45.48500" lon="9.18712"><ele>145</ele></trkpt>
+      <trkpt lat="45.48600" lon="9.18735"><ele>146</ele></trkpt>
+      <trkpt lat="45.48700" lon="9.18768"><ele>147</ele></trkpt>
+      <trkpt lat="45.48800" lon="9.18811"><ele>148</ele></trkpt>
+      <trkpt lat="45.48900" lon="9.18861"><ele>149</ele></trkpt>
+  </trkseg></trk>
+</gpx>

@@ -53,12 +53,15 @@ impl Plugin for ArchivePlugin {
                 "application/x-rar",
                 "application/x-cpio",
                 "application/vnd.debian.binary-package",
+                // Disc images: shared-mime-info has called them all of these over the years.
                 "application/x-iso9660-image",
+                "application/x-cd-image",
+                "application/vnd.efi.iso",
                 // Containers that are really archives (for developers), listed one by one.
                 "application/java-archive",
                 "application/vnd.android.package-archive",
             ],
-            &["zip", "7z", "rar", "tar", "tgz", "tbz2", "txz", "tzst", "cpio", "jar", "apk"],
+            &["zip", "7z", "rar", "tar", "tgz", "tbz2", "txz", "tzst", "cpio", "iso", "jar", "apk"],
             20,
         )
         // Not the subtypes: ODT, DOCX, EPUB, Keynote… are zip files but documents: they get

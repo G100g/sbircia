@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sales, the same data as tables/sales.csv -->
+<sales xmlns="https://example.org/sales">
+    <sale date="2026-01-01" region="North"><product>Caffè espresso</product><units>166</units><total>3783.14</total></sale>
+    <sale date="2026-02-08" region="Centre"><product>Tè verde</product><units>203</units><total>3227.7</total></sale>
+    <sale date="2026-03-15" region="South"><product>Cioccolato fondente 70%</product><units>38</units><total>754.3</total></sale>
+    <sale date="2026-04-22" region="Islands"><product>Grissini</product><units>49</units><total>454.72</total></sale>
+    <sale date="2026-05-01" region="North"><product>Olio d'oliva</product><units>30</units><total>657.3</total></sale>
+    <sale date="2026-06-08" region="Centre"><product>Pâte à tartiner</product><units>110</units><total>183.7</total></sale>
+    <sale date="2026-07-15" region="South"><product>Caffè espresso</product><units>223</units><total>2341.5</total></sale>
+    <sale date="2026-08-22" region="Islands"><product>Tè verde</product><units>124</units><total>359.6</total></sale>
+    <sale date="2026-09-01" region="North"><product>Cioccolato fondente 70%</product><units>218</units><total>473.06</total></sale>
+    <sale date="2026-10-08" region="Centre"><product>Grissini</product><units>290</units><total>1064.3</total></sale>
+    <sale date="2026-11-15" region="South"><product>Olio d'oliva</product><units>115</units><total>1774.45</total></sale>
+    <sale date="2026-12-22" region="Islands"><product>Pâte à tartiner</product><units>299</units><total>6814.21</total></sale>
+    <sale date="2026-01-01" region="North"><product>Caffè espresso</product><units>296</units><total>4256.48</total></sale>
+    <sale date="2026-02-08" region="Centre"><product>Tè verde</product><units>26</units><total>609.7</total></sale>
+    <sale date="2026-03-15" region="South"><product>Cioccolato fondente 70%</product><units>24</units><total>329.04</total></sale>
+    <sale date="2026-04-22" region="Islands"><product>Grissini</product><units>69</units><total>518.88</total></sale>
+    <sale date="2026-05-01" region="North"><product>Olio d'oliva</product><units>74</units><total>987.16</total></sale>
+    <sale date="2026-06-08" region="Centre"><product>Pâte à tartiner</product><units>293</units><total>2332.28</total></sale>
+    <sale date="2026-07-15" region="South"><product>Caffè espresso</product><units>350</units><total>1746.5</total></sale>
+    <sale date="2026-08-22" region="Islands"><product>Tè verde</product><units>298</units><total>4186.9</total></sale>
+</sales>
