@@ -14,6 +14,7 @@ Needs: mutter, dbus-run-session.
 
 import html
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,9 @@ REPO = HERE.parent
 BIN = REPO / "target/debug/sbircia"
 GALLERY = REPO / "target/gallery"
 SOURCES = [HERE / "files", HERE / "extra"]
-THEMES = {"light": "force-light", "dark": "force-dark"}
+THEMES = {"light": "prefer-light", "dark": "prefer-dark"}
+# An EXPECTED line: a file name, then spaces or a TAB, then what previews it.
+EXPECTED_LINE = re.compile(r"^(?P<file>.+?)\s+(?P<what>(?:plugin|script|built-in) \S+|thumbnail|file info)\s*$")
 
 
 def parse_args(argv):
@@ -56,9 +59,9 @@ def samples(opts):
         exp = src / "EXPECTED"
         if exp.exists():
             for line in exp.read_text().splitlines():
-                if line.strip() and not line.startswith("#") and "\t" in line:
-                    rel, what = line.split("\t", 1)
-                    expected[src / rel] = what.strip()
+                m = EXPECTED_LINE.match(line)
+                if m and not line.startswith("#"):
+                    expected[src / m["file"]] = m["what"]
         for p in sorted(src.rglob("*")):
             if p.is_file() and p.name not in ("EXPECTED", "README.md") and not p.name.startswith(".gitkeep"):
                 rel = str(p.relative_to(HERE))

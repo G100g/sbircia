@@ -1,4 +1,4 @@
-# file<TAB>what should preview it (the end of the window subtitle). Written by samples/generate.py;
+# file, a TAB (or spaces), what should preview it (the end of the window subtitle). Written by samples/generate.py;
 # add lines by hand for files you add yourself.
 archives/1500-files.zip	plugin archive
 archives/project.7z	plugin archive

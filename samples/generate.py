@@ -460,7 +460,7 @@ def xml_escape(s):
 def gen_ods():
     def cell(v, date=False):
         if date:
-            return f'<table:table-cell office:value-type="date" office:date-value="{v}"><text:p>{v}</text:p></table:table-cell>'
+            return f'<table:table-cell table:style-name="date" office:value-type="date" office:date-value="{v}"><text:p>{v}</text:p></table:table-cell>'
         if isinstance(v, (int, float)):
             return f'<table:table-cell office:value-type="float" office:value="{v}"><text:p>{v}</text:p></table:table-cell>'
         return f'<table:table-cell office:value-type="string"><text:p>{xml_escape(v)}</text:p></table:table-cell>'
@@ -474,7 +474,12 @@ def gen_ods():
     content = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
-        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3">'
+        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" office:version="1.3">'
+        # A date format for the date cells: without it, office programs show them as numbers.
+        '<office:automatic-styles><number:date-style style:name="iso-date"><number:year number:style="long"/><number:text>-</number:text>'
+        '<number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/></number:date-style>'
+        '<style:style style:name="date" style:family="table-cell" style:data-style-name="iso-date"/></office:automatic-styles>'
         "<office:body><office:spreadsheet>"
         + table("Sales", SALES_HEADER, SALES, date_col=0)
         + table("By region", ["region", "units", "total"], summary_rows())
@@ -1045,7 +1050,7 @@ def main():
     for p in OUT.rglob("*"):
         os.utime(p, (EPOCH_UNIX, EPOCH_UNIX))
     (OUT / "EXPECTED").write_text(
-        "# file<TAB>what should preview it (the end of the window subtitle). Written by samples/generate.py;\n"
+        "# file, a TAB (or spaces), what should preview it (the end of the window subtitle). Written by samples/generate.py;\n"
         "# add lines by hand for files you add yourself.\n"
         + "".join(f"{k}\t{v}\n" for k, v in sorted(EXPECTED.items())))
     if big:

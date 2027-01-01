@@ -2,6 +2,11 @@
 # converted from files/books/book.epub, DOCX and XLS saved from files/documents/document.odt and
 # files/tables/sales.ods, files that once broke a preview.
 #
-# One line per file: path relative to this folder, a TAB, what should preview it (the end of the
+# One line per file: path relative to this folder, spaces or a TAB, what should preview it (the end of the
 # window subtitle: "plugin mobi", "built-in text", "file info", ...). Files without a line are
 # still shown in the gallery, only not checked.
+book.mobi   plugin mobi
+book.azw3   plugin mobi
+sales.xls   plugin tables
+sales-office.xlsx   plugin tables
+project.rar plugin archive
