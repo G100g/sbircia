@@ -1,51 +1,73 @@
 #!/bin/sh
-# Install sbircia for the current user (no root needed).
-# Use: ./install.sh            build + install
-#      ./install.sh uninstall  remove everything (Sushi comes back)
+# Build and install sbircia.
+#
+#   ./install.sh                 build, install in ~/.local and enable it for your user
+#   ./install.sh uninstall       disable it and remove that install (Sushi comes back)
+#
+# For packagers and system-wide installs:
+#   ./install.sh --prefix /usr --destdir "$pkgdir" --no-build
+# installs the files only: each user turns sbircia on with `sbircia --enable`.
 set -eu
 
-BIN="$HOME/.local/bin/sbircia"
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}/sbircia"
-SCRIPTS="$DATA/scripts"
-SERVICE="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
+PREFIX="$HOME/.local"
+DESTDIR=""
+BUILD=1
+ACTION=install
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --prefix) PREFIX="$2"; shift 2 ;;
+        --prefix=*) PREFIX="${1#*=}"; shift ;;
+        --destdir) DESTDIR="$2"; shift 2 ;;
+        --destdir=*) DESTDIR="${1#*=}"; shift ;;
+        --no-build) BUILD=0; shift ;;
+        uninstall) ACTION=uninstall; shift ;;
+        -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        *) echo "install.sh: unknown option $1" >&2; exit 2 ;;
+    esac
+done
+
+# The user install is the one whose files live in ~/.local and that we enable ourselves.
+USER_INSTALL=0
+[ "$PREFIX" = "$HOME/.local" ] && [ -z "$DESTDIR" ] && USER_INSTALL=1
+
+ROOT="$DESTDIR$PREFIX"
+BIN="$ROOT/bin/sbircia"
+SHARE="$ROOT/share"
+if [ "$USER_INSTALL" = 1 ]; then
+    # sbircia reads scripts from $XDG_DATA_HOME (src/scripts.rs).
+    SHARE_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+else
+    SHARE_DATA="$SHARE"
+fi
+SCRIPTS="$SHARE_DATA/sbircia/scripts"
 # sbircia reads translations from share/locale beside its bin folder (src/i18n.rs).
-LOCALE="$HOME/.local/share/locale"
+LOCALE="$SHARE/locale"
+METAINFO="$SHARE/metainfo/io.github.g100g.Sbircia.metainfo.xml"
 
-reload_bus() {
-    # dbus-broker does not see service directories created after it started:
-    # tell it to rescan, otherwise Sushi stays active.
-    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
-        org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 \
-    || dbus-send --session --type=method_call --dest=org.freedesktop.DBus \
-        /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig 2>/dev/null \
-    || true
-}
-
-stop_previewer() {
-    reload_bus
-    # Stop the running previewer (Sushi or sbircia) so D-Bus starts the new one.
-    pkill -f 'NautilusPreviewer|/usr/bin/sushi' 2>/dev/null || true
-    pkill -x sbircia 2>/dev/null || true
-    nautilus -q 2>/dev/null || true
-}
-
-if [ "${1:-}" = "uninstall" ]; then
-    rm -f "$BIN" "$SERVICE"
+if [ "$ACTION" = uninstall ]; then
+    [ "$USER_INSTALL" = 1 ] && [ -x "$BIN" ] && "$BIN" --disable || true
+    rm -f "$BIN" "$METAINFO"
     rm -rf "$SCRIPTS"
     rm -f "$LOCALE"/*/LC_MESSAGES/sbircia.mo
-    stop_previewer
-    echo "sbircia removed."
+    echo "sbircia removed from $ROOT."
     exit 0
 fi
 
 cd "$(dirname "$0")"
-cargo build --release
+[ "$BUILD" = 1 ] && cargo build --release
 
 install -Dm755 target/release/sbircia "$BIN"
 
-mkdir -p "$SCRIPTS"
-cp -r scripts/. "$SCRIPTS/"
-chmod +x "$SCRIPTS"/*/*.sh
+for file in scripts/*/*; do
+    case "$file" in
+        *.sh|*.py) mode=755 ;;
+        *) mode=644 ;;
+    esac
+    install -Dm"$mode" "$file" "$SCRIPTS/${file#scripts/}"
+done
+
+install -Dm644 data/io.github.g100g.Sbircia.metainfo.xml "$METAINFO"
 
 # Translations: po/<lang>.po -> share/locale/<lang>/LC_MESSAGES/sbircia.mo
 if command -v msgfmt >/dev/null; then
@@ -57,10 +79,11 @@ else
     echo "msgfmt not found (package gettext): the interface will be in English."
 fi
 
-# The user D-Bus directory has priority over /usr/share: Sushi stays installed but unused.
-mkdir -p "$(dirname "$SERVICE")"
-sed "s|@BIN@|$BIN|" data/org.gnome.NautilusPreviewer.service.in > "$SERVICE"
-
-stop_previewer
-echo "Installed. Open Nautilus, select a file, press the space bar."
-echo "Scripts: $SCRIPTS   (plugins and scripts: sbircia --list)"
+if [ "$USER_INSTALL" = 1 ]; then
+    # Writes ~/.local/share/dbus-1/services/org.gnome.NautilusPreviewer.service, which has
+    # priority over Sushi's in /usr/share: Sushi stays installed but unused.
+    "$BIN" --enable
+    echo "Scripts: $SCRIPTS   (plugins and scripts: sbircia --list)"
+else
+    echo "Installed in $ROOT. Each user enables it with: sbircia --enable"
+fi

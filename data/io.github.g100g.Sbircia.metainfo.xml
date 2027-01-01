@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="addon">
+  <id>io.github.g100g.Sbircia</id>
+  <extends>org.gnome.Nautilus.desktop</extends>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>sbircia</name>
+  <summary>Quick previews for many more file types in Files</summary>
+  <description>
+    <p>
+      sbircia is a file previewer for GNOME Files (Nautilus), a drop-in replacement for Sushi:
+      select a file and press the space bar to see it without opening an application.
+    </p>
+    <p>
+      Besides images, video, audio, PDF and text, it previews e-books and comics, Markdown,
+      spreadsheets and SQLite databases, JSON, YAML and TOML trees, archives and 3D models.
+      Plugins written in Rust and external scripts add more formats.
+    </p>
+    <p>
+      After installing, run “sbircia --enable” to use it as the previewer for your user.
+    </p>
+  </description>
+  <developer id="io.github.g100g">
+    <name>Giorgio Aquino</name>
+  </developer>
+  <url type="homepage">https://github.com/G100g/sbircia</url>
+  <url type="bugtracker">https://github.com/G100g/sbircia/issues</url>
+  <url type="vcs-browser">https://github.com/G100g/sbircia</url>
+  <url type="translate">https://github.com/G100g/sbircia/tree/main/po</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A spreadsheet</caption>
+      <image>https://raw.githubusercontent.com/G100g/sbircia/main/docs/src/images/spreadsheet.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>An e-book</caption>
+      <image>https://raw.githubusercontent.com/G100g/sbircia/main/docs/src/images/ebook.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A 3D model</caption>
+      <image>https://raw.githubusercontent.com/G100g/sbircia/main/docs/src/images/model3d.png</image>
+    </screenshot>
+  </screenshots>
+  <provides>
+    <binary>sbircia</binary>
+    <dbus type="user">org.gnome.NautilusPreviewer</dbus>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2027-01-01">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,119 @@
+# On a version tag (v0.1.0): the vendored source tarball, the .deb packages and a draft
+# GitHub release with checksums. See docs/src/releasing.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches Cargo.toml
+        id: version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: packaging/make-dist.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: out/*
+
+  deb:
+    needs: dist
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          - { image: 'ubuntu:26.04', suffix: ubuntu26.04 }
+          - { image: 'debian:13', suffix: debian13 }
+        arch:
+          - { runner: ubuntu-24.04, name: amd64 }
+          - { runner: ubuntu-24.04-arm, name: arm64 }
+    runs-on: ${{ matrix.arch.runner }}
+    container: ${{ matrix.distro.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      VERSION: ${{ needs.dist.outputs.version }}
+    steps:
+      - name: Dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential \
+            dpkg-dev pkg-config gettext libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev \
+            libpoppler-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libarchive-dev libsqlite3-dev
+          # Debian's rustc is older than our rust-version: use rustup everywhere.
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cargo install cargo-deb --locked
+          cargo build --release --locked
+          ./install.sh --prefix /usr --destdir target/stage --no-build
+          deb="sbircia_${VERSION}-1~${{ matrix.distro.suffix }}_${{ matrix.arch.name }}.deb"
+          mkdir -p out
+          cargo deb --no-build --deb-revision "1~${{ matrix.distro.suffix }}" --output "out/$deb"
+          # The same file under a fixed name, for .../releases/latest/download/ links.
+          cp "out/$deb" "out/sbircia_${{ matrix.distro.suffix }}_${{ matrix.arch.name }}.deb"
+      - name: Install test
+        run: |
+          apt-get install -y "./out/sbircia_${{ matrix.distro.suffix }}_${{ matrix.arch.name }}.deb"
+          sbircia --version
+          sbircia --list
+          dpkg-deb --field out/sbircia_${{ matrix.distro.suffix }}_*.deb Depends
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.distro.suffix }}-${{ matrix.arch.name }}
+          path: out/*.deb
+
+  release:
+    needs: [dist, deb]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.dist.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Draft release
+        run: |
+          cd out
+          sha256sum * > SHA256SUMS
+          # The release notes are this version's section of CHANGELOG.md.
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
+            /^\[.*\]: / { exit }
+            found' ../CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "sbircia $VERSION" --notes-file notes.md \
+            ./*.tar.gz ./*.deb SHA256SUMS
+      # Copr builds the latest tag (.copr/Makefile). The secret holds the project's custom
+      # webhook URL, .../webhooks/custom/<ID>/<UUID>/sbircia/; without it, nothing happens.
+      - name: Start the Copr build
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          if [ -n "$COPR_WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$COPR_WEBHOOK_URL"
+          else
+            echo "COPR_WEBHOOK_URL is not set: start the Copr build by hand."
+          fi

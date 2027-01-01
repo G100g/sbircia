@@ -11,6 +11,7 @@ CAD drawings (DXF), building models (IFC), MIDI and DAW projects, folders.
 
 ## Improvements
 
+- **Packages**: AUR, Copr and `.deb` from version 0.1.0 ([#25](https://github.com/G100g/sbircia/issues/25)); later perhaps an apt repository or PPA, so that Ubuntu and Debian get updates.
 - **Translations**: English and Italian for now; hosting the translations on a platform
   (Weblate, or GNOME's Damned Lies) once sbircia is packaged. See [Translating](translating.md).
 - **PDF**: zoom, text selection and search, a thumbnails sidebar, links.

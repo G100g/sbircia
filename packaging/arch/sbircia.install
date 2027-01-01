@@ -1,0 +1,14 @@
+post_install() {
+  echo '>>> To use sbircia as the previewer of GNOME Files, run as your user:'
+  echo '>>>   sbircia --enable'
+}
+
+post_upgrade() {
+  # Stop the running previewer so that the next preview starts the new version.
+  pkill -x sbircia 2>/dev/null || true
+}
+
+pre_remove() {
+  echo '>>> Each user who ran "sbircia --enable" should run "sbircia --disable" first,'
+  echo '>>> or delete ~/.local/share/dbus-1/services/org.gnome.NautilusPreviewer.service.'
+}

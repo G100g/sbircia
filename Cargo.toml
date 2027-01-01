@@ -2,8 +2,15 @@
 name = "sbircia"
 version = "0.1.0"
 edition = "2021"
-description = "File previewer for GNOME Nautilus, extended with Rust plugins and external scripts (drop-in replacement for Sushi)"
+description = "File previewer for GNOME Files, a drop-in replacement for Sushi"
 license = "GPL-3.0-or-later"
+authors = ["Giorgio Aquino"]
+repository = "https://github.com/G100g/sbircia"
+readme = "README.md"
+# poppler-rs, rusqlite and calamine need it
+rust-version = "1.92"
+# Dependency updates pick versions that build with rust-version (Ubuntu LTS rustc).
+resolver = "3"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
@@ -44,3 +51,25 @@ libc = "0.2.192"
 [profile.release]
 lto = "thin"
 strip = true
+
+# `cargo deb --no-build` packages the files staged by
+# `./install.sh --prefix /usr --destdir target/stage` (see docs/src/releasing.md).
+[package.metadata.deb]
+maintainer = "Giorgio Aquino <sbircia@aquino.dev>"
+copyright = "Giorgio Aquino"
+section = "gnome"
+priority = "optional"
+depends = "$auto"
+recommends = "nautilus, gstreamer1.0-plugins-good"
+suggests = "gstreamer1.0-plugins-bad, gstreamer1.0-libav, unzip"
+extended-description = """\
+A file previewer for GNOME Files (Nautilus), a drop-in replacement for Sushi. \
+Besides images, video, audio, PDF and text it previews e-books and comics, Markdown, \
+spreadsheets and SQLite databases, JSON/YAML/TOML trees, archives and 3D models. \
+Run `sbircia --enable` to use it as the previewer for your user."""
+# The first asset for a path wins: executable scripts before the 644 catch-all.
+assets = [
+    ["target/stage/usr/bin/sbircia", "usr/bin/", "755"],
+    ["target/stage/usr/share/sbircia/scripts/*/*.sh", "usr/share/sbircia/scripts/", "755"],
+    ["target/stage/usr/share/**/*", "usr/share/", "644"],
+]

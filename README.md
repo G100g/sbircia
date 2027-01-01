@@ -22,13 +22,17 @@ Anything else gets the system thumbnail or an info card. New formats can be adde
 
 ## Install
 
-On Arch-based systems (CachyOS), with GNOME:
+| | |
+|---|---|
+| CachyOS, Arch | `paru -S sbircia` (AUR) |
+| Fedora | `sudo dnf copr enable g100g/sbircia && sudo dnf install sbircia` |
+| Ubuntu 26.04, Debian 13 | the `.deb` from the [latest release](https://github.com/G100g/sbircia/releases/latest) |
+| Anything else | `./install.sh` from a clone, see [building from source](docs/src/install.md#other-distributions-from-source) |
+
+Then turn it on for your user, and select a file in Files and press the space bar:
 
 ```sh
-sudo pacman -S --needed rust gtk4 libadwaita gtksourceview5 libarchive poppler-glib sqlite \
-    gst-plugins-good gst-plugins-bad gst-libav unzip
-./install.sh             # build and install for the current user, no root needed
-./install.sh uninstall   # remove everything: Sushi comes back
+sbircia --enable      # sbircia --disable brings Sushi back
 ```
 
 Details in [Install](docs/src/install.md).

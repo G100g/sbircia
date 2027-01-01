@@ -3,6 +3,8 @@
 //! Two modes:
 //!   sbircia            D-Bus service (org.gnome.NautilusPreviewer), started by Nautilus
 //!   sbircia FILE       open one file directly (development / testing)
+//!
+//! `--enable` / `--disable` make it Nautilus' previewer for the current user (src/setup.rs).
 
 mod dbus;
 mod i18n;
@@ -11,6 +13,7 @@ mod plugins;
 mod registry;
 mod render;
 mod scripts;
+mod setup;
 #[cfg(debug_assertions)]
 mod snapshot;
 mod thumbnail;
@@ -34,10 +37,44 @@ fn main() -> glib::ExitCode {
             println!(
                 "{}",
                 i18n::gettext(
-                    "Usage: sbircia [FILE]\n       sbircia --list   the plugins and scripts found\n\nWithout arguments it runs as the D-Bus service for Nautilus."
+                    "Usage: sbircia [FILE]\n       sbircia --enable    use sbircia as Nautilus' previewer (for your user)\n       sbircia --disable   go back to the system previewer (Sushi)\n       sbircia --list      the plugins and scripts found\n       sbircia --version\n\nWithout arguments it runs as the D-Bus service for Nautilus."
                 )
             );
             return glib::ExitCode::SUCCESS;
+        }
+        Some("--version") => {
+            println!("sbircia {}", env!("CARGO_PKG_VERSION"));
+            return glib::ExitCode::SUCCESS;
+        }
+        Some("--enable") => {
+            return match setup::enable() {
+                Ok(exe) => {
+                    println!(
+                        "{}",
+                        i18n::gettext_f(
+                            "sbircia ({path}) is now Nautilus' previewer: select a file and press the space bar.",
+                            &[("path", &exe.display().to_string())]
+                        )
+                    );
+                    glib::ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("sbircia: {e:#}");
+                    glib::ExitCode::FAILURE
+                }
+            };
+        }
+        Some("--disable") => {
+            return match setup::disable() {
+                Ok(_) => {
+                    println!("{}", i18n::gettext("Nautilus uses the system previewer again."));
+                    glib::ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("sbircia: {e:#}");
+                    glib::ExitCode::FAILURE
+                }
+            };
         }
         Some("--list" | "--list-plugins") => {
             for p in registry::Registry::load().previewers() {

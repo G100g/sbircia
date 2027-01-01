@@ -25,5 +25,6 @@
 - [Writing a script](scripts.md)
 - [Writing a plugin](plugins.md)
 - [Translating](translating.md)
+- [Releasing](releasing.md)
 - [Architecture](architecture.md)
 - [Roadmap](roadmap.md)

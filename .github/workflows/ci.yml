@@ -1,0 +1,64 @@
+# Build and test on the distributions we ship packages for.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust gettext appstream \
+            gtk4 libadwaita gtksourceview5 poppler-glib gstreamer gst-plugins-base-libs \
+            libarchive sqlite
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - name: Translations and metadata
+        run: |
+          for po in po/*.po; do msgfmt --check -o /dev/null "$po"; done
+          appstreamcli validate --no-net data/io.github.g100g.Sbircia.metainfo.xml
+      - run: sh -n install.sh && sh -n packaging/make-dist.sh
+
+  ubuntu:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - name: Dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential \
+            pkg-config cargo rustc gettext libgtk-4-dev libadwaita-1-dev \
+            libgtksourceview-5-dev libpoppler-glib-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libarchive-dev libsqlite3-dev \
+            libarchive-tools shared-mime-info
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+
+  # Builds the RPM from the spec, as Copr does: checks the spec and the vendored tarball.
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Dependencies
+        run: dnf -y install git rpm-build redhat-rpm-config rust-srpm-macros dnf-plugins-core cargo tar gzip
+      - uses: actions/checkout@v4
+      - name: Build the RPM
+        run: |
+          git config --global --add safe.directory "$PWD"
+          dnf -y builddep packaging/fedora/sbircia.spec
+          packaging/make-dist.sh ~/rpmbuild/SOURCES
+          rpmbuild -ba packaging/fedora/sbircia.spec
+          rpm -qlp ~/rpmbuild/RPMS/*/sbircia-[0-9]*.rpm
